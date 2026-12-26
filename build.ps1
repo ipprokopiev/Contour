@@ -9,6 +9,7 @@ Copy-Item bin/Release/net10.0-windows/win-x64/publish/Contour.exe Contour.next.e
 if ($LASTEXITCODE -ne 0) { throw "Release test failed" }
 & .\Contour.next.exe --test | Out-Null
 if ($LASTEXITCODE -ne 0) { throw "Startup test failed" }
+& "$PSScriptRoot\installer\package.ps1" -Executable "$PSScriptRoot\Contour.next.exe"
 $exe = Join-Path $PSScriptRoot 'Contour.exe'
 $session = (Get-Process -Id $PID).SessionId
 $launch = @{FilePath=$exe; WindowStyle='Normal'}

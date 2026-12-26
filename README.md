@@ -2,9 +2,11 @@
 
 Приложение за Windows x64 за 2D скици, параметрични 3D детайли и ламарина. Интерфейсът е на български. Използва .NET 10, Windows Forms, OpenGL и Clipper2. В режим „3D детайл“ геометричното ядро е Open CASCADE Technology 8.0.1 чрез [NetOcc](https://www.nuget.org/packages/NetOcc/8.0.1.1).
 
-[Изтегли Contour.exe](https://github.com/ipprokopiev/Contour/releases/latest/download/Contour.exe) · [Всички версии](https://github.com/ipprokopiev/Contour/releases)
+[Инсталатор за Windows x64](https://github.com/ipprokopiev/Contour/releases/latest/download/Contour-Setup.exe) · [Преносима версия](https://github.com/ipprokopiev/Contour/releases/latest/download/Contour.exe) · [Всички версии](https://github.com/ipprokopiev/Contour/releases)
 
-Инсталирайте [Microsoft .NET 10 Desktop Runtime за Windows x64](https://dotnet.microsoft.com/download/dotnet/10) и [Visual C++ Runtime x64](https://aka.ms/vs/17/release/vc_redist.x64.exe). Запазете файла с име `Contour.exe` в собствена папка с права за запис. За пример отворете [параметричния детайл](Examples/Parametric.json), [кутията](Examples/Box.json) или [стойката](Examples/U-Bracket.json).
+Стартирайте `Contour-Setup.exe` и изберете преки пътища в менюто „Старт“ и на работния плот. Програмата се инсталира за текущия потребител в `%LOCALAPPDATA%\Programs\Contour`. .NET 10 е включен. При нужда инсталаторът изтегля и проверява [Visual C++ Runtime x64](https://learn.microsoft.com/cpp/windows/latest-supported-vc-redist) от Microsoft. Тогава са нужни интернет и администраторско потвърждение. За премахване използвайте „Инсталирани приложения“ в настройките на Windows. Личните проекти остават на диска.
+
+Преносимата версия изисква Visual C++ Runtime x64. За автоматично обновяване запазете името `Contour.exe` в собствена папка с права за запис. За пример отворете [параметричния детайл](Examples/Parametric.json), [кутията](Examples/Box.json) или [стойката](Examples/U-Bracket.json).
 
 ## Файлове на Contour
 
@@ -96,7 +98,7 @@ Open CASCADE изгражда телата от прави и дъги, изпъ
 
 ## Разработка
 
-Необходими са Git, .NET 10 SDK и Windows с OpenGL. От PowerShell в работно копие с пълна история изпълнете `./build.ps1`. Скриптът компилира програмата, изпълнява тестовете с `--test` и сменя текущия локален процес.
+Необходими са Git, PowerShell 7, .NET 10 SDK и Windows с OpenGL. От PowerShell в работно копие с пълна история изпълнете `./build.ps1`. Скриптът компилира програмата, изпълнява тестовете, създава `dist/Contour-Setup.exe` и сменя текущия локален процес. Първото пакетиране изтегля [Inno Setup 6.7.4](https://github.com/jrsoftware/issrc/releases/tag/is-6_7_4), сверява SHA-256 и разопакова компилатора в `obj/packaging`. На чист тестов профил с наличен Visual C++ Runtime може да проверите инсталиране и премахване с `./installer/test.ps1 -Executable ./Contour.exe`.
 
 При всяко изпращане в `main` GitHub Actions компилира и тества проекта, подписва описанието с ECDSA P-256 чрез тайната `CONTOUR_SIGNING_KEY` и публикува EXE и Contour.json. Версията е 1.0.N, където N е броят на комитите по първата родителска линия на main. Запазвайте историята на клона. Частният ключ не се включва в хранилището.
 
