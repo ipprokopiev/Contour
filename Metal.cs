@@ -123,6 +123,60 @@ partial class Contour{
         TestBox();
     }
 
+    void TestReturnBox(){
+        doc=JsonSerializer.Deserialize<Sheet>(File.ReadAllText("Examples/ReturnBox.cntr1"));
+        var m=BuildMetal();
+        double width=Math.PI*.5*(2+.4*.8);
+        if(Math.Abs(m.Allowance-6*width)>.0001||
+           Math.Abs(m.Extent.X-(400-width+5.6))>.001||Math.Abs(m.Extent.Y-(200-width+5.6))>.001||
+           Math.Abs(m.Extent.Z-(50-width/2+2.8))>.001)
+            throw new Exception($"Return box dimensions {m.Extent}");
+        var box=FlatBox();
+        if(Math.Abs(Math.Abs(Clipper2Lib.Clipper.Area(box.Boundary(SheetPath())))-m.FlatArea)>.01)
+            throw new Exception("Return box flat area");
+        for(int i=1;i<=6;i++){
+            if(box.Zone(i)==null||!m.Faces.Any(f=>f.BendId==i))throw new Exception("Missing box fold "+i);
+        }
+        var cut=Make(4,new(6,140));cut["w"]=8;cut["h"]=20;doc.list.Add(cut);
+        if(Math.Abs(m.FlatArea-BuildMetal().FlatArea-160)>.01)throw new Exception("Cut across return");
+        doc.list.Remove(cut);
+        var last=doc.list[^1];doc.list.RemoveAt(5);
+        var single=BuildMetal();
+        if(Math.Abs(single.Allowance-5*width)>.0001||!single.Faces.Any(f=>f.BendId==5))
+            throw new Exception("Single return");
+        doc.list.Add(last);
+        doc.list.Add(Make(2,new(100,10)));doc.list.Add(Make(2,new(100,290)));
+        var all=BuildMetal();
+        if(Math.Abs(all.Allowance-8*width)>.0001||
+           Math.Abs(Math.Abs(Clipper2Lib.Clipper.Area(FlatBox().Boundary(SheetPath())))-all.FlatArea)>.01||
+           all.Faces.Where(f=>f.BendId>0).Select(f=>f.BendId).Distinct().Count()!=8)
+            throw new Exception("Four returns");
+        doc.list.RemoveRange(6,2);
+        var (_,sides)=ActiveFolds();
+        var profile=new MetalModel(box.Clip([SheetPath()],false),sides,doc.metal,false,doc.w,box);
+        foreach(var x in new[]{0,500}){
+            var edge=profile.Map(x,150,0);var lip=profile.Map(x==0?5:495,150,0);
+            if(Math.Abs(edge.Z-lip.Z)>.001||edge.Z<40||Math.Abs(edge.X-250)>=Math.Abs(lip.X-250))
+                throw new Exception("Return does not turn inward");
+        }
+        doc.list.Reverse();
+        if((BuildMetal().Extent-m.Extent).Length()>.001)throw new Exception("Bend order changed box");
+        doc.list[0]["direction"]=-1;
+        if(BuildMetal().Extent.X<=m.Extent.X+5)throw new Exception("Outward return");
+        doc.list[0]["direction"]=1;
+        doc.list[1]["bendRadius"]=3;
+        if(Math.Abs(BuildMetal().Allowance-m.Allowance-Math.PI/2)>.0001)throw new Exception("Independent return radius");
+        doc.list[1]["bendRadius"]=2;
+        PlaceFold(doc.list[1],false,49);
+        if(FlatBox()!=null)throw new Exception("Overlapping return zones");
+        PlaceFold(doc.list[1],false,10);
+        (doc.w,doc.h)=(doc.h,doc.w);
+        foreach(var bend in doc.list)PlaceFold(bend,!AlongX(bend),bend[PositionKey(bend)]);
+        var rotated=BuildMetal();
+        if(Math.Abs(rotated.Extent.Y-m.Extent.X)>.001||Math.Abs(rotated.FlatArea-m.FlatArea)>.01)
+            throw new Exception("Rotated return box");
+    }
+
     void TestBox(){
         doc=new(){w=300,h=230,metal=new(){Thickness=2,K=.4}};
         Open();Fit();view.Refresh();
