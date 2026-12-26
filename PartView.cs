@@ -43,7 +43,7 @@ partial class Contour {
             int i=j;var s=Part.Steps[i];
             var row=ActionButton($"D{s.Id}   {OperationName(s)}",s.Suppressed?"\uE769":s.Inward?"\uE74B":"\uE74A",220,()=>SelectOperation(i));
             row.Height=52;row.Chosen=i==activeStep;row.Name="step"+i;
-            row.Detail=s.Suppressed?"Потисната":(s.Through?"Проходен":$"{Num(s.Inward?-s.Depth:s.Depth)} мм")+"   ·   "+
+            row.Detail=s.Suppressed?"Потисната":s.Treatment!=null?$"{Num(s.Depth)} мм   ·   {s.Treatment.Edges.Length} ръба":(s.Through?"Проходен":$"{Num(s.Inward?-s.Depth:s.Depth)} мм")+"   ·   "+
                 (s.SketchSource!=0?$"скица D{s.SketchSource}":s.Plane.Link is {} l?$"върху D{l.Source}":s.Plane.Name);
             row.Margin=new Padding(1,1,1,1);right.Controls.Add(row);
         }
@@ -80,11 +80,13 @@ partial class Contour {
             view.LabelAt("Проверете скицата и дълбочината",view.Width/2,view.Height/2,Color.White,warning);return;
         }
         var camera=SelectingRegions?regionView.Camera:pull?.Camera??shown;
+        if(rim!=null){camera=rim.Base;shown=rim.Result??rim.Base;}
         var (r,d,depth,factor)=view.Basis(camera,yaw,elevation,modelZoom);
         DrawFloor(camera,r,d,factor);
         if(shown.Faces.Count>0)view.Solid(shown,yaw,elevation,modelZoom,modelPan,picked,SelectingRegions?0:over,camera,highlightBody:hotBody);
         if(SelectingRegions)DrawRegions();
         if(pull!=null)DrawPull(pull);
+        if(rim!=null)DrawOrHitRims();
         DrawCube(r,d,depth);
         if(reviewing)view.LabelAt($"Преглед до D{Part.Steps[activeStep].Id}  ·  Esc за край",view.Width/2,30,blue,Color.White);
         var o=new PointF(57,view.Height-53);
@@ -127,6 +129,7 @@ partial class Contour {
         return best;
     }
     void PartMouseUp(MouseEventArgs e){
+        if(rim!=null){RimUp(e.Location);return;}
         if(pull!=null){
             if(pull.Drag&&e.Button==MouseButtons.Left){PullMove(e.Location);EndPullDrag();}
             return;

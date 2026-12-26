@@ -54,6 +54,10 @@ partial class Contour {
                 var s=input.Id==0?input with{Id=i}:input;
                 if(result.Resolved.Any(o=>o.Id==s.Id)||s.Id<1)throw new InvalidDataException();
                 if(s.Suppressed){result.Resolved.Add(s);continue;}
+                if(s.Treatment!=null){
+                    result.Treat(s);result.Finish();result.Resolved.Add(s);values["D"+s.Id]=s.Depth;
+                    continue;
+                }
                 if(s.SketchSource!=0){
                     var source=result.Resolved.FirstOrDefault(x=>x.Id==s.SketchSource&&!x.Suppressed&&x.SketchSource==0)
                         ??throw new InvalidOperationException($"Липсва активна скица D{s.SketchSource} преди D{s.Id}.");
@@ -89,6 +93,7 @@ partial class Contour {
                 result.Resolved.Add(s);
             }
             if(measure)result.MeasureDrawing();
+            else result.ReadRims();
             return result;
         }catch(Exception e){
             var problem=e is InvalidOperationException?e.Message:"Проверете дали профилът е затворен и без пресичания.";

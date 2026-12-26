@@ -26,6 +26,10 @@ partial class Contour {
         addTool.IconId=9;
         cutTool=Add("Изрежи",115,()=>StartFeature(true),"Отнемете материал от съществуващ детайл.");
         cutTool.IconId=10;
+        filletTool=Add("Закръгляне",127,()=>StartRims(false),"Закръгляне на 3D ръбове");
+        bevelTool=Add("Фаска",92,()=>StartRims(true),"Симетрична фаска");
+        rimTimer.Tick+=(_,_)=>UpdateRims();
+        FormClosed+=(_,_)=>rimTimer.Dispose();
         Separator();
         parameterTool=Add("Параметри",130,()=>ParameterDialog(-1),"Параметри и формули","\uE9D9");
         isoTool=Add("Изометрия",127,FitModel,"Върнете началния изглед.","\uE80F");
@@ -35,7 +39,10 @@ partial class Contour {
     }
     void RefreshPartTools(){
         if(Part==null)return;
-        bool model=inModel&&!reviewing&&pull==null&&!SelectingRegions;
+        bool model=inModel&&!reviewing&&pull==null&&!SelectingRegions&&rim==null;
+        filletTool.Visible=bevelTool.Visible=inModel&&body?.Bodies.Count>0&&!SelectingRegions&&pull==null;
+        filletTool.Enabled=bevelTool.Enabled=model;
+        filletTool.Chosen=rim?.Bevel==false;bevelTool.Chosen=rim?.Bevel==true;
         finishTool.Visible=!inModel;
         sketchTool.Visible=inModel;
         sketchesTool.Visible=inModel&&Part.Draft==null&&Part.Steps.Count>0;
@@ -46,7 +53,7 @@ partial class Contour {
         sketchTool.Chosen=choosingPlane&&requestedCut==null;
         sketchTool.Invalidate();
         isoTool.Enabled=inModel;
-        addTool.Enabled=!reviewing&&pull==null&&(!SelectingRegions||SelectedKeys.Length>0);
+        addTool.Enabled=rim==null&&!reviewing&&pull==null&&(!SelectingRegions||SelectedKeys.Length>0);
         cutTool.Enabled=addTool.Enabled&&StepCount>0;
         addTool.Chosen=requestedCut==false&&(addTool.Enabled||pull!=null);
         cutTool.Chosen=requestedCut==true&&(cutTool.Enabled||pull!=null);

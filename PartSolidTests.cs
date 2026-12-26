@@ -9,6 +9,25 @@ partial class Contour {
     static Sheet TwoPlates()=>new(){w=100,h=60,part=new(){Steps=[Plate(0,1),Plate(10,2)],NextId=3}};
     void TestBodiesUI(){
         doc=TwoPlates();history.Clear();redo.Clear();Open();Fit();view.Refresh();
+        foreach(bool bevel in new[]{false,true}){
+            (bevel?bevelTool:filletTool).PerformClick();view.Refresh();
+            var (r,d,_,k)=view.Basis(body,yaw,elevation,modelZoom);
+            foreach(var pts in body.Rims.Values.Where(a=>a.All(v=>v.Z>19.99)).Take(2)){
+                var p=((pts[0]+pts[^1])/2-body.Center)*k;
+                var click=new MouseEventArgs(MouseButtons.Left,1,(int)(view.Width/2+System.Numerics.Vector3.Dot(p,r)),(int)(view.Height/2+System.Numerics.Vector3.Dot(p,d)),0);
+                ModelDown(click);PartMouseUp(click);view.Capture=false;view.Refresh();
+            }
+            if(rim.Selected.Count!=2||rim.Result==null)throw new Exception("Pick two edges");
+            var h=rim.Handle;
+            ModelDown(new(MouseButtons.Left,1,(int)h.X,(int)h.Y,0));
+            RimUp(new((int)h.X,(int)h.Y-6));view.Capture=false;
+            if(rim.Result.Resolved.Last().Depth<=2)throw new Exception("Drag edge");
+            rim.Field.Text="1,5";EndRims(true);
+            if(Part.Steps.Last().Depth!=1.5)throw new Exception("Manual edge size");
+            CheckVolume(BuildPart(JsonSerializer.Deserialize<List<PartStep>>(JsonSerializer.Serialize(Part.Steps))),body.Volume);
+            StartRims(bevel,2);EndRims(false);Undo();view.Refresh();
+        }
+        doc=TwoPlates();history.Clear();redo.Clear();Open();Fit();view.Refresh();
         picked=body.Planes.FindIndex(f=>f.Plane.N.Z>.99&&f.BodyKey=="2")+1;
         OnFace();doc.list=[new(){{"t",1},{"x",28},{"y",30},{"d",20}},new(){{"t",1},{"x",72},{"y",30},{"d",20}}];
         CompleteSketch();SelectVisibleAreas();StartFeature(true);view.Refresh();
@@ -42,6 +61,12 @@ partial class Contour {
         ClosePull(false);
     }
     void TestBodies(){
+        var basis=BuildPart([Block(0)]);
+        var edges=basis.Rims.Where(x=>x.Value.All(v=>v.Z>19.99)).Select(x=>x.Key).Take(2).ToArray();
+        foreach(bool bevel in new[]{false,true}){
+            var treated=BuildPart([Block(0),Block(0) with{Depth=2,Treatment=new(bevel,edges)}]);
+            if(edges.Length!=2||treated.Volume>=basis.Volume)throw new Exception("Edge treatment");
+        }
         doc=JsonSerializer.Deserialize<Sheet>(File.ReadAllText("Examples/Plates.cntr1"));
         var example=BuildPart(Part.Steps);
         CheckVolume(example,120000-2000*Math.PI);

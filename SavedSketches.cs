@@ -2,7 +2,7 @@ partial class Contour {
     void ShowSketches(int only=0){
         if(!inModel||Part==null||Part.Draft!=null||reviewing||pull!=null)return;
         try{
-            var sketches=Part.Steps.Where(s=>!s.Suppressed&&s.SketchSource==0).ToArray();
+            var sketches=Part.Steps.Where(s=>!s.Suppressed&&s.SketchSource==0&&s.Treatment==null).ToArray();
             var regions=BuildRegionView(sketches,true);
             if(only!=0)foreach(var step in sketches)if(step.Id!=only)regions.Hidden.Add(step.Id);
             regionView=regions;

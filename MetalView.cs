@@ -96,7 +96,7 @@ partial class Contour {
         modelZoom=next;zoomValue.Text=Num(modelZoom*100)+" %";view.Invalidate();
     }
     void ModelDown(MouseEventArgs e){
-        if(Part!=null&&(CubeDown(e)||PullDown(e)))return;
+        if(Part!=null&&(CubeDown(e)||RimDown(e)||PullDown(e)))return;
         if(Part==null&&EdgeDown(e))return;
         partPress=e.Location;orbiting=false;
         view.Focus();modelDrag=e.Button;lastModelPoint=e.Location;
@@ -105,6 +105,7 @@ partial class Contour {
     void ModelMove(MouseEventArgs e){
         if(Part==null&&modelDrag==MouseButtons.None){EdgeMove(e.Location);return;}
         if(Part!=null){
+            if(rim!=null&&(rim.Pressed!=null||modelDrag==MouseButtons.None)){RimMove(e.Location);return;}
             if(pull?.Drag==true){PullMove(e.Location);return;}
             if(modelDrag==MouseButtons.None){
                 int cube=CubeHit(e.Location);

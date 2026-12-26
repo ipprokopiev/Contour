@@ -1,5 +1,5 @@
 partial class Contour {
-    static string OperationName(PartStep s)=>string.IsNullOrWhiteSpace(s.Name)?
+    static string OperationName(PartStep s)=>s.Treatment is {} t?t.Bevel?"Фаска":"Закръгляне":string.IsNullOrWhiteSpace(s.Name)?
         s.Mode switch{BodyMode.Auto=>"Изтегляне",BodyMode.Cut=>"Изрез",_=>ModeName(s.Mode)}:s.Name;
     void SelectOperation(int index,bool previewOnly=false){
         if(reviewing||previewOnly)body=BuildPart(Part.Steps.Take(previewOnly?index+1:Part.Steps.Count));
@@ -34,7 +34,9 @@ partial class Contour {
         int index=activeStep;
         var s=Part.Steps[index];
         right.Controls.Add(Caption($"D{s.Id}   {OperationName(s)}",220));
-        if(!s.Suppressed){
+        if(!s.Suppressed&&s.Treatment is {} t){
+            if(!reviewing)right.Controls.Add(ActionButton("Редактирай ръбове","\uE70F",216,()=>StartRims(t.Bevel,index),true));
+        }else if(!s.Suppressed){
             right.Controls.Add(ActionButton("Размери и формули","\uE9D9",220,()=>ParameterDialog(index),true));
             int source=s.SketchSource==0?s.Id:s.SketchSource;
             if(!reviewing)right.Controls.Add(ActionButton($"Покажи скица D{source}","\uE7B3",220,()=>ShowSketches(source),false,false));
