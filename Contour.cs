@@ -74,7 +74,7 @@ partial class Contour:Form {
     BuildEditor();
     labels["thickness"]="Дебелина";labels["bendRadius"]="Вътр. радиус";labels["kFactor"]="K-фактор";
     view.Render=()=>{Draw();DrawSnap();};
-    view.MouseLeave+=(_,_)=>{SetHover(null);SetSnap(null);if(over!=0){over=0;view.Invalidate();}};
+    view.MouseLeave+=(_,_)=>{SetHover(null);SetSnap(null);if(over!=0||cubeHover!=0){over=cubeHover=0;view.Invalidate();}};
     view.MouseWheel+=(_,e)=>ZoomAt(e.Location,e.Delta);
     view.MouseDown+=(_,e)=>{
         if(inModel){ModelDown(e);return;}
@@ -99,6 +99,7 @@ partial class Contour:Form {
         }
     };
     view.MouseCaptureChanged+=(_,_)=>{
+        if(!view.Capture&&pull?.Drag==true){pull.Drag=false;UpdatePull();}
         if(!view.Capture&&modelDrag!=MouseButtons.None){modelDrag=MouseButtons.None;view.Cursor=Cursors.Hand;}
         if(!view.Capture&&radiusDrag!=null)CancelRadiusDrag();
         if(!view.Capture)pendingCorner=null;
@@ -197,6 +198,11 @@ partial class Contour:Form {
  protected override bool ProcessCmdKey(ref Message m,Keys k){
     if(!editor.Visible&&k==(Keys.Control|Keys.O)){LoadFile();return true;}
     if(editor.Visible){
+        if(pull!=null){
+            if(k==Keys.Escape){ClosePull(false);return true;}
+            if(k==Keys.Enter){ClosePull(true);return true;}
+            if(k is Keys.Delete or Keys.Home||k.HasFlag(Keys.Control))return base.ProcessCmdKey(ref m,k);
+        }
         if(radiusDrag!=null){
             if(k==Keys.Escape)CancelRadiusDrag();
             return true;
@@ -209,7 +215,7 @@ partial class Contour:Form {
         Undo();return true;
     }
         if(k==Keys.Home&&!right.ContainsFocus){Fit();return true;}
-        if(k==Keys.Escape){if(Part!=null&&inModel){SelectOperation(-1);}else if(inModel)SwitchMetalView(false);else Choose(0);return true;}
+        if(k==Keys.Escape){requestedCut=null;if(Part!=null&&inModel){SelectOperation(-1);}else if(inModel)SwitchMetalView(false);else Choose(0);return true;}
         if(k==Keys.Delete&&sel>=0&&!right.ContainsFocus){Delete();return true;}
     }
     return base.ProcessCmdKey(ref m,k);
@@ -236,7 +242,8 @@ partial class Contour:Form {
  }
  void PanelFields(){
     RefreshHeader();right.SuspendLayout();Clear(right);right.AutoScrollPosition=Point.Empty;
-    if(Part!=null&&inModel)PartInspector();
+    if(pull!=null)PullInspector();
+    else if(Part!=null&&inModel)PartInspector();
     else{
         if(Part!=null)SketchActions();
         if(CornerMode)CornerPanel();else ObjectPanel();

@@ -14,14 +14,16 @@ partial class GLView {
         var depth=new Vector3(sn*ce,cs*ce,se);
         return (right,down,depth,factor);
     }
-    public void Solid(RenderMesh model,double yaw,double elevation,double zoom,PointF pan,int selected,int hover=0){
-        var (right,down,depth,factor)=Basis(model,yaw,elevation,zoom);
+    public void Solid(RenderMesh model,double yaw,double elevation,double zoom,PointF pan,int selected,int hover=0,RenderMesh camera=null){
+        camera??=model;
+        var (right,down,depth,factor)=Basis(camera,yaw,elevation,zoom);
         void Vertex(Vector3 point){
-            var v=(point-model.Center)*factor;
+            var v=(point-camera.Center)*factor;
             glVertex3f(Width/2f+pan.X+Vector3.Dot(v,right),Height/2f+pan.Y+Vector3.Dot(v,down),Vector3.Dot(v,depth));
         }
         var light=Vector3.Normalize(depth*.5f+down*-.75f-right*.35f);
-        glLoadIdentity();glOrtho(0,Width,Height,0,-1000000,1000000);
+        float range=Math.Max(1000,model.Extent.Length()*factor*2+Vector3.Distance(camera.Center,model.Center)*factor);
+        glLoadIdentity();glOrtho(0,Width,Height,0,-range,range);
         glEnable(0x0B71);glClear(0x100); // depth
         glEnable(0x8037);glPolygonOffset(1,2);
         glBegin(4);
@@ -35,7 +37,10 @@ partial class GLView {
             int value=(int)((f.Wall?72:120)+80*diffuse+25*spec);
             if(selected>0&&f.BendId==selected)glColor3ub((byte)(value/4),(byte)(value-26),(byte)(value/2+142));
             else if(hover>0&&f.BendId==hover)glColor3ub(101,188,253);
-            else glColor3ub((byte)(value-15),(byte)(value+6),(byte)(value+27));
+            else if(model is PartBody){
+                int shade=(int)(146+73*diffuse+23*spec+10*n.Z);
+                glColor3ub((byte)(shade-9),(byte)(shade-2),(byte)Math.Min(255,shade+7));
+            }else glColor3ub((byte)(value-15),(byte)(value+6),(byte)(value+27));
             Vertex(f.A);Vertex(f.B);Vertex(f.C);
             Vertex(f.C);Vertex(f.D);Vertex(f.A);
         }
@@ -70,9 +75,11 @@ partial class Contour {
     }
     void FitModel(){
         modelPan=PointF.Empty;modelZoom=1;yaw=.55;elevation=.63;
+        if(Part!=null){yaw=Math.PI/4;elevation=Math.Asin(1/Math.Sqrt(3));over=0;}
         zoomValue.Text="100 %";view.Invalidate();
     }
     void ZoomModel(Point p,int delta){
+        if(pull?.Drag==true)return;
         double next=Math.Clamp(modelZoom*Math.Pow(1.18,delta/120d),.08,60);
         float change=(float)(1-next/modelZoom);
         modelPan.X+=(p.X-view.Width/2f-modelPan.X)*change;
@@ -80,14 +87,18 @@ partial class Contour {
         modelZoom=next;zoomValue.Text=Num(modelZoom*100)+" %";view.Invalidate();
     }
     void ModelDown(MouseEventArgs e){
+        if(Part!=null&&(CubeDown(e)||PullDown(e)))return;
         partPress=e.Location;orbiting=false;
         view.Focus();modelDrag=e.Button;lastModelPoint=e.Location;
         view.Capture=true;view.Cursor=Cursors.SizeAll;
     }
     void ModelMove(MouseEventArgs e){
         if(Part!=null){
+            if(pull?.Drag==true){PullMove(e.Location);return;}
             if(modelDrag==MouseButtons.None){
-                int hit=PartHit(e.Location);
+                int cube=CubeHit(e.Location);
+                if(cube!=cubeHover){cubeHover=cube;view.Invalidate();}
+                int hit=cube!=0||pull!=null?0:PartHit(e.Location);
                 if(over!=hit){over=hit;view.Invalidate();}
                 return;
             }

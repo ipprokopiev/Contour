@@ -46,6 +46,17 @@ partial class Contour {
                 if(result.Resolved.Any(o=>o.Id==s.Id)||s.Id<1)throw new InvalidDataException();
                 if(s.Suppressed){result.Resolved.Add(s);continue;}
                 s=EvaluateStep(Attach(s,result,sources),values);
+                if(s.Through){
+                    if(!s.Cut||s.Depth==0||result.Faces.Count==0)
+                        throw new InvalidOperationException("Проходният изрез изисква основа и посока.");
+                    // Bound the farthest projection of the current stock on the cut axis.
+                    var n=s.Plane.N*Math.Sign(s.Depth);
+                    var center=result.Center;var ext=result.Extent;
+                    double reach=(new P3(center.X,center.Y,center.Z)-s.Plane.Origin).Dot(n)
+                        +.5*(Math.Abs(n.X)*ext.X+Math.Abs(n.Y)*ext.Y+Math.Abs(n.Z)*ext.Z);
+                    s=s with{Depth=Math.Sign(s.Depth)*Math.Max(.01,Math.Ceiling(reach*100)/100+.01)};
+                    values["D"+s.Id]=-s.Depth;
+                }
                 if(s.Width<=0||s.Height<=0||s.Items.Any(o=>!Valid(o)||TypeOf(o)==2)||
                    Math.Abs(s.Plane.U.Length()-1)>.000001||Math.Abs(s.Plane.V.Length()-1)>.000001||
                    Math.Abs(s.Plane.U.Dot(s.Plane.V))>.000001)throw new InvalidOperationException("Невалидни размери на скицата.");

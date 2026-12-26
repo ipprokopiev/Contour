@@ -97,6 +97,10 @@ partial class GLView:Control {
             g.TextRenderingHint=System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
             g.DrawString(text,font,ink,new RectangleF(0,0,w-1,h-1),align);
         }
+        Overlay(bmp,r);
+    }
+    public void Overlay(Bitmap bmp,Rectangle r){
+        int w=r.Width,h=r.Height;
         bmp.RotateFlip(RotateFlipType.RotateNoneFlipY);
         var data=bmp.LockBits(new Rectangle(0,0,w,h),ImageLockMode.ReadOnly,PixelFormat.Format32bppPArgb);
         glBlendFunc(1,0x0303);

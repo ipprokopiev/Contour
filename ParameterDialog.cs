@@ -37,7 +37,7 @@ partial class Contour {
                 inputs.Add((key,fn));
                 grid.Rows.Add(label,old.Expressions.GetValueOrDefault(key,ExactSize(fn(old))),Num(fn(old)));
             }
-            Add("depth","Дълбочина",s=>s.Cut?-s.Depth:s.Depth);
+            Add("depth",old.Through?"Проходен изрез":"Дълбочина",s=>s.Cut?-s.Depth:s.Depth);
             if(old.Plane.Link==null){
                 Add("w","Ширина W",s=>s.Width);Add("h","Височина H",s=>s.Height);
             }else{
@@ -76,7 +76,7 @@ partial class Contour {
                         if(text==ExactSize(fn(old)))expressions.Remove(key);
                         else expressions[key]=text;
                     }
-                    steps[index]=old with{Name=name.Text.Trim(),Expressions=expressions};
+                    steps[index]=old with{Name=name.Text.Trim(),Expressions=expressions,Through=old.Through&&!expressions.ContainsKey("depth")};
                 }
                 if(apply){
                     ApplyHistory(steps,parameters,index);

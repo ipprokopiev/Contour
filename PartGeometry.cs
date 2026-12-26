@@ -27,6 +27,8 @@ record SketchPlane(string Name,P3 Origin,P3 U,P3 V,FaceLink Link=null){
     }
 }
 record PartStep(SketchPlane Plane,double Width,double Height,List<Item> Items,double Depth,bool Cut,Item Frame){
+    [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Through{get;init;}
     public int Id{get;init;}
     public string Name{get;init;}
     public bool Suppressed{get;init;}

@@ -13,6 +13,7 @@ partial class Contour {
     static readonly string[] planeNames=["XY  ·  Отгоре","XZ  ·  Отпред","YZ  ·  Отстрани"];
 
     void RestorePart(){
+        requestedCut=null;cubeHover=0;
         picked=over=0;reference=[];body=null;activeStep=-1;reviewing=false;
         if(Part==null)return;
         inModel=Part.Draft==null;
@@ -42,12 +43,13 @@ partial class Contour {
         if(size!=null)BeginSketch(SketchPlane.Principal(index,size[0],size[1]),size[0],size[1]);
     }
     void BeginSketch(SketchPlane plane,double w,double h,PartStep edit=null){
+        var intent=requestedCut;
         Push();
         Part.Draft=plane;Part.Editing=edit!=null;Part.EditIndex=edit==null?-1:Part.Steps.IndexOf(edit);
         doc.w=w;doc.h=h;doc.list=edit?.Items.Select(o=>new Item(o)).ToList()??[];
         doc.extra.Clear();doc.locked=false;
         if(edit!=null)foreach(var (k,v) in edit.Frame)if(k!="w"&&k!="h")doc.extra[k]=JsonSerializer.SerializeToElement(v);
-        RestorePart();Choose(0);Fit();
+        RestorePart();requestedCut=edit?.Cut??intent;Choose(0);Fit();
     }
     static SketchPlane FaceFrame(PartBody.Surface face,out double w,out double h){
         var n=face.Plane.N;
@@ -89,6 +91,7 @@ partial class Contour {
         Part.NextId=Math.Max(Part.NextId,Part.Steps.Select(s=>s.Id).DefaultIfEmpty().Max()+1);
     }
     void FinishSketch(PartBody next){
+        requestedCut=null;
         Adopt(next);
         Part.Draft=null;Part.Editing=false;Part.EditIndex=-1;activeStep=-1;reviewing=false;
         doc.list=[];doc.extra.Clear();doc.locked=false;
@@ -101,26 +104,19 @@ partial class Contour {
             MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
         Push();FinishSketch(BuildPart(Part.Steps));
     }
-    void Extrude(bool cut){
-        view.Focus();
-        if(CornerMode&&corners.Count>0){if(previewSize==null)return;ApplyCorners();}
-        var previous=Part.Editing?Part.Steps[StepCount]:null;
-        double initial=previous!=null&&previous.Cut==cut?(cut?-previous.Depth:previous.Depth):cut?10:20;
-        var depth=Ask(cut?"Изрязване":"Изтегляне",["Дълбочина (мм)"],[initial],v=>Math.Abs(v[0])>=.001,
-            (cut?"Положителна стойност реже навътре.":"Положителна стойност добавя навън.")+" За обратна посока въведете отрицателна стойност.");
-        if(depth==null)return;
-        double value=Num(initial)==Num(depth[0])?initial:depth[0];
-        try{CommitProfile(cut,cut?-value:value);}
-        catch(InvalidOperationException ex){MessageBox.Show(this,ex.Message,"Contour",MessageBoxButtons.OK,MessageBoxIcon.Information);}
-    }
     void CommitProfile(bool cut,double depth){
+        var next=PreviewProfile(cut,depth);
+        Push();FinishSketch(next);
+    }
+    PartBody PreviewProfile(bool cut,double depth,bool through=false){
         if(doc.list.Count==0&&StepCount>0)
             throw new InvalidOperationException("Начертайте затворена фигура върху равнината.");
         var all=Part.Steps.ToList();
-        var step=new PartStep(Part.Draft,doc.w,doc.h,doc.list,depth,cut,doc.Fields()){Id=Part.NextId};
+        var step=new PartStep(Part.Draft,doc.w,doc.h,doc.list,depth,cut,doc.Fields()){Id=Part.NextId,Through=through};
         if(Part.Editing){
             var old=all[StepCount];
             var expressions=new Dictionary<string,string>(old.Expressions);
+            if(through||cut!=old.Cut)expressions.Remove("depth");
             // Explicit sketch edits replace only the expressions they touch.
             void Changed(string key,double a,double b){if(Math.Abs(a-b)>1e-8)expressions.Remove(key);}
             Changed("depth",old.Depth,depth);Changed("w",old.Width,doc.w);Changed("h",old.Height,doc.h);
@@ -138,9 +134,7 @@ partial class Contour {
             foreach(var o in items)if(!o.ContainsKey("uid"))o["uid"]=++uid;
             all[StepCount]=step with{Id=old.Id,Name=old.Name,Items=items,Expressions=expressions};
         }else all.Add(step);
-        var next=BuildPart(all);
-        Push();
-        FinishSketch(next);
+        return BuildPart(all);
     }
     void DrawReference(){
         if(Part?.Draft==null)return;

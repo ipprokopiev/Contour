@@ -1,36 +1,21 @@
 using System.Numerics;
 
 partial class Contour {
-    readonly FlowLayoutPanel partTools=Column(DockStyle.Left,195);
     Point partPress;
     bool orbiting;
     readonly List<PointF[]> planeCards=[];
-    void BuildPartTools(){
-        partTools.Visible=false;partTools.BackColor=secondary;
-        partTools.Controls.Add(Caption("  Нова скица",165,34));
-        for(int i=0;i<3;i++){
-            int axis=i;
-            var button=Btn(planeNames[i],()=>PrincipalSketch(axis),169);
-            button.Height=41;
-            partTools.Controls.Add(button);
-        }
-        partTools.Controls.Add(Rule(154));
-        partTools.Controls.Add(Caption("  Изглед",165,34));
-        foreach(var (title,az,el) in new[]{("Изометрия",.55,.63),("Отгоре",0d,Math.PI/2),("Отпред",0d,0d),("Отстрани",Math.PI/2,0d)}){
-            var b=Btn(title,()=>{yaw=az;elevation=el;over=0;view.Invalidate();},169);
-            b.Quiet=true;b.Height=36;partTools.Controls.Add(b);
-        }
-        partTools.Controls.Add(Rule(154));
-        partTools.Controls.Add(ActionButton("Параметри","\uE9D9",169,()=>ParameterDialog(-1),false,false));
-        var info=ActionButton("Open CASCADE","\uE946",169,KernelInfo);
-        info.ForeColor=muted;partTools.Controls.Add(info);
-    }
     void PartNote(string text,int h=60)=>right.Controls.Add(new Label{
         Text=text,Width=216,Height=h,ForeColor=muted,Font=Ui(14),Padding=new Padding(3,3,0,0)});
     void PartInspector(){
         right.Controls.Add(Title("3D детайл",220,15));
+        if(requestedCut is bool cut){
+            right.Controls.Add(Title(cut?"Изрязване":"Изтегляне",220,13));
+            PartNote("Изберете равнина или плоско лице. Начертайте профил и натиснете отново избрания инструмент.",90);
+            right.Controls.Add(ActionButton("Отказ","\uE711",220,()=>{requestedCut=null;Choose(0);}));
+            return;
+        }
         if(Part.Steps.Count==0){
-            PartNote("Изберете равнина от чертежа или от менюто вляво.",62);
+            PartNote("Изберете равнина от изгледа или от горната лента.",62);
             right.Controls.Add(Rule(215));
             PartNote("Начертайте контур и го изтеглете на височина. После изберете лице за следващата скица.",106);
             return;
@@ -52,14 +37,13 @@ partial class Contour {
             int i=j;var s=Part.Steps[i];
             var row=ActionButton($"D{s.Id}   {OperationName(s)}",s.Suppressed?"\uE769":s.Cut?"\uE74B":"\uE74A",220,()=>SelectOperation(i));
             row.Height=52;row.Chosen=i==activeStep;row.Name="step"+i;
-            row.Detail=s.Suppressed?"Потисната":$"{Num(s.Cut?-s.Depth:s.Depth)} мм   ·   "+(s.Plane.Link is {} l?$"върху D{l.Source}":s.Plane.Name);
+            row.Detail=s.Suppressed?"Потисната":(s.Through?"Проходен":$"{Num(s.Cut?-s.Depth:s.Depth)} мм")+"   ·   "+(s.Plane.Link is {} l?$"върху D{l.Source}":s.Plane.Name);
             row.Margin=new Padding(1,1,1,1);right.Controls.Add(row);
         }
     }
     void SketchActions(){
         right.Controls.Add(Caption((Part.Editing?$"Редакция D{Part.Steps[StepCount].Id}":"Скица")+"   ·   "+Part.Draft.Name,220));
-        right.Controls.Add(ActionButton("Изтегли","\uE74A",220,()=>Extrude(false),true));
-        if(StepCount>0)right.Controls.Add(ActionButton("Изрежи","\uE74B",220,()=>Extrude(true),false,false));
+        PartNote(requestedCut==true?"Начертайте контур и натиснете „Изрежи“ горе.":StepCount==0?"Изтеглете затворен контур или цялата празна рамка.":"Начертайте контур и изберете „Изтегли“ или „Изрежи“ горе.",56);
         right.Controls.Add(ActionButton("Откажи скицата","\uE711",220,CancelSketch));
         right.Controls.Add(Rule(216));
     }
@@ -82,11 +66,19 @@ partial class Contour {
         view.LabelAt("Изберете равнина за скица",view.Width/2,38,Color.White,navy);
     }
     void DrawPart(){
-        view.Grid(0,0);
-        if(body.Planes.Count==0){DrawPlanes();return;}
-        view.Solid(body,yaw,elevation,modelZoom,modelPan,picked,over);
+        cubeFaces.Clear();cubeHome=Rectangle.Empty;
+        if(body.Planes.Count==0&&pull==null){view.Grid(0,0);DrawPlanes();return;}
+        var shown=pull?.Result??(pullTimer.Enabled?pull?.LastValid:null)??body;
+        if(shown.Faces.Count==0){
+            view.LabelAt("Проверете скицата и дълбочината",view.Width/2,view.Height/2,Color.White,warning);return;
+        }
+        var camera=pull?.Camera??shown;
+        var (r,d,depth,factor)=view.Basis(camera,yaw,elevation,modelZoom);
+        DrawFloor(camera,r,d,factor);
+        view.Solid(shown,yaw,elevation,modelZoom,modelPan,picked,over,camera);
+        if(pull!=null)DrawPull(pull,camera);
+        DrawCube(r,d,depth);
         if(reviewing)view.LabelAt($"Преглед до D{Part.Steps[activeStep].Id}  ·  Esc за край",view.Width/2,30,blue,Color.White);
-        var (r,d,_,_)=view.Basis(body,yaw,elevation,modelZoom);
         var o=new PointF(57,view.Height-53);
         void Axis(Vector3 axis,string name,Color color){
             float dx=Vector3.Dot(axis,r),dy=Vector3.Dot(axis,d);
@@ -126,12 +118,17 @@ partial class Contour {
         return best;
     }
     void PartMouseUp(MouseEventArgs e){
+        if(pull!=null){
+            if(pull.Drag){PullMove(e.Location);pull.Drag=false;view.Cursor=Cursors.Hand;UpdatePull();}
+            return;
+        }
         if(modelDrag!=MouseButtons.Left||e.Button!=MouseButtons.Left||orbiting||Dist2(e.Location,partPress)>16)return;
         int hit=PartHit(e.Location);
         view.Capture=false;
         if(body.Planes.Count==0){if(hit>0)PrincipalSketch(hit-1);return;}
         if(reviewing)return;
         picked=hit;over=0;activeStep=-1;
+        if(picked>0&&requestedCut!=null){OnFace();return;}
         PanelFields();view.Invalidate();
     }
 }

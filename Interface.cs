@@ -12,7 +12,7 @@ partial class Contour {
     static Font Ui(float size,bool strong=false)=>new(strong?"Segoe UI Semibold":"Segoe UI",size,FontStyle.Regular,GraphicsUnit.Pixel);
     readonly Dictionary<int,SoftButton> tools=new();
     readonly ToolTip help=new(){InitialDelay=450,ReshowDelay=150};
-    SoftButton undoButton,fitButton;
+    SoftButton undoButton,fitButton,saveButton,modesButton;
     Label zoomValue,position,documentTitle;
     string documentName="Нова скица";
     static SoftButton ActionButton(string text,string symbol,int width,Action run,bool primary=false,bool quiet=true){
@@ -74,13 +74,13 @@ partial class Contour {
     }
     void BuildEditor(){
         var bar=Header();
-        var modes=ActionButton("Режими","\uE80F",110,ShowHome);
+        var modes=modesButton=ActionButton("Режими","\uE80F",110,ShowHome);
         modes.Location=new Point(169,11);
         documentTitle=Title(documentName,240);documentTitle.Font=Ui(15,true);documentTitle.AutoEllipsis=true;
         documentTitle.TextAlign=ContentAlignment.MiddleCenter;
         undoButton=ActionButton("Отмени","\uE7A7",107,Undo);
         var fit=fitButton=ActionButton("Цял лист","\uE9A6",112,Fit);
-        var save=ActionButton("Запази","\uE74E",119,Save,true);
+        var save=saveButton=ActionButton("Запази","\uE74E",119,Save,true);
         help.SetToolTip(fit,"Побери целия лист  ·  Home");help.SetToolTip(save,"Запази файл  ·  Ctrl+S");
         help.SetToolTip(undoButton,"Отмени последното действие  ·  Ctrl+Z");
         bar.Controls.AddRange([modes,documentTitle,undoButton,fit,save]);
@@ -107,7 +107,7 @@ partial class Contour {
             b.Dock=DockStyle.Right;b.AccessibleName=sign>0?"Приближи":"Отдалечи";help.SetToolTip(b,b.AccessibleName);return b;
         }
         foot.Controls.AddRange([status,position,ZoomButton(-1),zoomValue,ZoomButton(1)]);
-        editor.Controls.AddRange([view,left,partTools,right,foot,bar]);Controls.AddRange([editor,home]);LayoutBar();
+        editor.Controls.AddRange([view,left,right,partTools,foot,bar]);Controls.AddRange([editor,home]);LayoutBar();
         BuildPartTools();
         left.BackColor=secondary;
         left.Controls.Add(Caption("  Инструменти",165,32));
@@ -138,14 +138,16 @@ partial class Contour {
     }
     void RefreshHeader(){
         if(doc.metal==null&&Part==null)inModel=false;
-        partTools.Visible=Part!=null&&inModel;left.Visible=Part==null||!inModel;
+        partTools.Visible=Part!=null;left.Visible=Part==null||!inModel;
+        RefreshPartTools();
         tools[2].Visible=Part==null;
         fitButton.Text=Part==null?"Цял лист":inModel?"Детайл":"Рамка";
         flatButton.Visible=modelButton.Visible=doc.metal!=null;
         documentTitle.Visible=doc.metal==null;
         flatButton.Chosen=!inModel;modelButton.Chosen=inModel;
         flatButton.Invalidate();modelButton.Invalidate();
-        undoButton.Enabled=history.Count>0;
+        modesButton.Enabled=saveButton.Enabled=pull==null;
+        undoButton.Enabled=pull==null&&history.Count>0;
         documentTitle.Text=Part==null?documentName:inModel?"3D детайл":"Скица  ·  "+Part.Draft.Name;
         zoomValue.Text=Num((inModel?modelZoom:zoom)*100)+" %";
     }

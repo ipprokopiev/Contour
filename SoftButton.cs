@@ -36,6 +36,18 @@ class SoftButton:Button {
             case 6:g.DrawLine(p,6,18,18,6);g.DrawRectangle(p,2,18,4,4);g.DrawRectangle(p,18,2,4,4);break;
             case 7:g.DrawLine(p,4,20,4,14);g.DrawArc(p,4,4,20,20,180,90);g.DrawLine(p,14,4,20,4);break;
             case 8:g.DrawLines(p,new Point[]{new(4,20),new(4,12),new(12,4),new(20,4)});break;
+            case 9:case 10:
+                p.Color=color==Color.FromArgb(145,151,162)?color:id==9?Accent:Color.FromArgb(190,71,29);
+                using(var fill=new SolidBrush(Color.FromArgb(36,p.Color))){
+                    Point[] face=[new(2,10),new(12,6),new(22,10),new(12,15)];
+                    g.FillPolygon(fill,face);g.DrawPolygon(p,face);
+                    g.DrawLines(p,new Point[]{new(2,10),new(2,17),new(12,22),new(22,17),new(22,10)});
+                    g.DrawLine(p,12,15,12,22);
+                    g.DrawLine(p,12,1,12,11);
+                    int tip=id==9?1:11;
+                    g.DrawLines(p,new Point[]{new(8,6),new(12,tip),new(16,6)});
+                }
+                break;
         }
         g.Restore(state);
     }
@@ -47,8 +59,8 @@ class SoftButton:Button {
         if(Card>=0)WelcomeArt.DrawCard(g,bounds,Card,Text,hot,down);
         else{
             bool main=ForeColor==Color.White;
-            var fg=Enabled?(Chosen?Accent:ForeColor):Color.FromArgb(145,151,162);
-            var bg=main?(down?Color.FromArgb(0,73,170):hot?Color.FromArgb(4,116,232):BackColor):
+            var fg=Chosen?Accent:Enabled?ForeColor:Color.FromArgb(145,151,162);
+            var bg=main?(!Enabled?Color.FromArgb(237,241,247):down?Color.FromArgb(0,73,170):hot?Color.FromArgb(4,116,232):BackColor):
                 down?Color.FromArgb(202,223,248):Chosen?Color.FromArgb(218,234,255):hot?Color.FromArgb(229,234,241):
                 Quiet?Parent.BackColor:BackColor;
             using var brush=new SolidBrush(bg);
