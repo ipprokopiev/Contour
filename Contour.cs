@@ -80,7 +80,7 @@ partial class Contour:Form {
     BuildEditor();
     labels["thickness"]="Дебелина";labels["bendRadius"]="Вътрешен радиус";labels["kFactor"]="K-фактор";
     view.Render=()=>{Draw();DrawSnap();if(!inModel)DrawSelection();};
-    view.MouseLeave+=(_,_)=>{SetHover(null);SetSnap(null);if(over!=0||cubeHover!=0){over=cubeHover=0;view.Invalidate();}};
+    view.MouseLeave+=(_,_)=>{SetHover(null);SetSnap(null);if(over!=0||cubeHover!=0||hotSide!=0){over=cubeHover=hotSide=0;view.Invalidate();}};
     view.MouseWheel+=(_,e)=>ZoomAt(e.Location,e.Delta);
     view.MouseDown+=(_,e)=>{
         if(inModel){ModelDown(e);return;}
@@ -94,7 +94,7 @@ partial class Contour:Form {
         if(panning)Pan(e.Location);else PointerMove(e.Location);
     };
     view.MouseUp+=(_,e)=>{
-        if(inModel){if(Part!=null)PartMouseUp(e);view.Capture=false;return;}
+        if(inModel){if(Part!=null)PartMouseUp(e);else EdgeUp(e);view.Capture=false;return;}
         if(e.Button==MouseButtons.Left&&selectionDrag!=null){EndSelection(e.Location);return;}
         if(e.Button==MouseButtons.Left&&radiusDrag!=null){EndRadiusDrag(e.Location);return;}
         if(e.Button==MouseButtons.Middle&&panning){Pan(e.Location);StopPan();view.Capture=false;}
@@ -107,6 +107,7 @@ partial class Contour:Form {
         }
     };
     view.MouseCaptureChanged+=(_,_)=>{
+        if(!view.Capture&&extension!=null)extension.Dragging=false;
         if(!view.Capture&&selectionDrag!=null)StopSelection();
         if(!view.Capture&&pull?.Drag==true){pull.Drag=false;UpdatePull();}
         if(!view.Capture&&modelDrag!=MouseButtons.None){modelDrag=MouseButtons.None;view.Cursor=Cursors.Hand;}
@@ -223,6 +224,11 @@ partial class Contour:Form {
  protected override bool ProcessCmdKey(ref Message m,Keys k){
     if(!editor.Visible&&k==(Keys.Control|Keys.O)){LoadFile();return true;}
     if(editor.Visible){
+        if(extension!=null){
+            if(k==Keys.Escape){EndExtension(false);return true;}
+            if(k==Keys.Enter){EndExtension(true);return true;}
+            return base.ProcessCmdKey(ref m,k);
+        }
         if(selectionDrag!=null){
             if(k==Keys.Escape)StopSelection();
             return true;
@@ -263,6 +269,7 @@ partial class Contour:Form {
     Push();doc.list.RemoveAt(sel);Choose(0);
  }
  void Choose(int t,int index=-1,List<int> marks=null){
+    hotSide=0;
     group=marks is {Count:>1}?marks:[];
     if(!CornerMode||t is not (7 or 8)){corners.Clear();cornerText=null;chamferRatio=1;customSweep=null;}
     dimensions.Clear();
@@ -286,7 +293,8 @@ partial class Contour:Form {
  }
  void PanelFields(){
     RefreshHeader();right.SuspendLayout();Clear(right);right.AutoScrollPosition=Point.Empty;
-    if(pull!=null)PullInspector();
+    if(extension!=null)ExtensionInspector();
+    else if(pull!=null)PullInspector();
     else if(SelectingRegions)RegionInspector();
     else if(Part!=null&&inModel)PartInspector();
     else if(Multi){SelectionPanel();ElementList();}

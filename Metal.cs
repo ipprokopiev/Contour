@@ -55,7 +55,7 @@ partial class Contour{
             return;
         }
         if(sel<0){
-            right.Controls.Add(new Label{Text="Изберете сгъвка, за да зададете вътрешния ѝ радиус. K-факторът влияе на дължината на зоната на огъване.",
+            right.Controls.Add(new Label{Text=inModel&&FlatBox()!=null?"Изберете свободен ръб на кутията, за да удължите стената или борда.":"Изберете сгъвка, за да зададете вътрешния ѝ радиус. K-факторът влияе на дължината на зоната на огъване.",
                 Width=219,Height=92,ForeColor=muted,Font=Ui(13)});
             if(!inModel)right.Controls.Add(ActionButton("Добави сгъвка","\uE710",220,()=>Choose(2),true));
             string note=FlatBox()!=null?"Ъглите се изрязват автоматично при пресичане на сгъвките.":"Затворените фигури са изрези. Правите линии са помощни.";
@@ -121,6 +121,7 @@ partial class Contour{
         if(inModel||JsonSerializer.Deserialize<Sheet>(JsonSerializer.Serialize(doc)).metal.Thickness!=2)
             throw new Exception("Metal persistence");
         TestBox();
+        TestWallUI();
     }
 
     void TestReturnBox(){

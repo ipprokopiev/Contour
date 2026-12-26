@@ -11,6 +11,8 @@ sealed class BoxLayout {
     readonly double left,right,top,bottom;
     public double BaseX=>(left+right)/2;
     public double BaseY=>(top+bottom)/2;
+    readonly bool[] walls;
+    public bool HasWall(int side)=>walls[side-1];
     public PathsD Clip(PathsD blank,bool alongX)=>
         Clipper.Intersect(blank,alongX?across:sides,FillRule.NonZero,4);
     public bool Interior(double x,double y,double x2,double y2)=>
@@ -31,7 +33,7 @@ sealed class BoxLayout {
     }
     public BoxLayout(Sheet doc,List<Bend> horizontal,List<Bend> vertical){
         var m=doc.metal;
-        (Bend[] Low,Bend[] High) Chains(List<Bend> bends,double length){
+        (Bend[] Low,Bend[] High) Chains(List<Bend> bends,double length,double? floor){
             bends.Sort((a,b)=>a.Offset.CompareTo(b.Offset));
             double end=0;
             foreach(var b in bends){
@@ -44,7 +46,7 @@ sealed class BoxLayout {
             }
             // Walk from the floor outwards on each side. The reference edge
             // determines a lone wall, not the order of the bends in a chain.
-            int split=bends.TakeWhile(b=>b.Offset<=length/2).Count();
+            int split=bends.TakeWhile(b=>b.Offset<=(floor??length/2)).Count();
             if(bends.Count==1){
                 if(doc.list[bends[0].Index-1].TryGetValue("fromEnd",out var side))split=side==1?0:1;
             }else if(split==0||split==bends.Count){
@@ -54,8 +56,9 @@ sealed class BoxLayout {
             }
             return (bends.Take(split).Reverse().ToArray(),bends.Skip(split).ToArray());
         }
-        var (upper,lower)=Chains(horizontal,doc.h);
-        var (west,east)=Chains(vertical,doc.w);
+        var (upper,lower)=Chains(horizontal,doc.h,m.FloorY);
+        var (west,east)=Chains(vertical,doc.w,m.FloorX);
+        walls=[upper.Length>0,lower.Length>0,west.Length>0,east.Length>0];
         static Bend? Root(Bend[] chain)=>chain.Length==0?null:chain[0];
         var t=Root(upper);var b=Root(lower);var l=Root(west);var r=Root(east);
         left=l is {} L?L.Offset+L.Width(m)/2:0;

@@ -14,7 +14,7 @@ partial class GLView {
         var depth=new Vector3(sn*ce,cs*ce,se);
         return (right,down,depth,factor);
     }
-    public void Solid(RenderMesh model,double yaw,double elevation,double zoom,PointF pan,int selected,int hover=0,RenderMesh camera=null){
+    public void Solid(RenderMesh model,double yaw,double elevation,double zoom,PointF pan,int selected,int hover=0,RenderMesh camera=null,int highlightSide=0){
         camera??=model;
         var (right,down,depth,factor)=Basis(camera,yaw,elevation,zoom);
         void Vertex(Vector3 point){
@@ -45,6 +45,13 @@ partial class GLView {
             Vertex(f.C);Vertex(f.D);Vertex(f.A);
         }
         glEnd();glDisable(0x8037);
+        if(highlightSide>0&&model is MetalModel metal){
+            glLineWidth(4);glColor3ub(0,112,245);glBegin(1);
+            foreach(var edge in metal.FreeEdges.Where(e=>e.Side==highlightSide)){
+                Vertex(edge.A);Vertex(edge.B);Vertex(edge.C);Vertex(edge.D);
+            }
+            glEnd();
+        }
         glLineWidth(1.2f);glColor3ub(44,68,96);glBegin(1);
         foreach(var (a,b) in model.Edges){Vertex(a);Vertex(b);}
         glEnd();glDisable(0x0B71);
@@ -53,7 +60,8 @@ partial class GLView {
 }
 
 partial class Contour {
-    const string ModelHint="    Ляв бутон за въртене   ·   Среден за преместване   ·   Esc за разгъвка";
+    string ModelHint=>FlatBox()!=null?"    Влачете свободен ръб на кутията за удължаване   ·   Влачете другаде за въртене":
+        "    Ляв бутон за въртене   ·   Среден за преместване   ·   Esc за разгъвка";
     bool inModel;
     MouseButtons modelDrag;
     Point lastModelPoint;
@@ -79,7 +87,7 @@ partial class Contour {
         zoomValue.Text="100 %";view.Invalidate();
     }
     void ZoomModel(Point p,int delta){
-        if(pull?.Drag==true)return;
+        if(pull?.Drag==true||extension?.Dragging==true)return;
         double next=Math.Clamp(modelZoom*Math.Pow(1.18,delta/120d),.08,60);
         float change=(float)(1-next/modelZoom);
         modelPan.X+=(p.X-view.Width/2f-modelPan.X)*change;
@@ -88,11 +96,13 @@ partial class Contour {
     }
     void ModelDown(MouseEventArgs e){
         if(Part!=null&&(CubeDown(e)||PullDown(e)))return;
+        if(Part==null&&EdgeDown(e))return;
         partPress=e.Location;orbiting=false;
         view.Focus();modelDrag=e.Button;lastModelPoint=e.Location;
         view.Capture=true;view.Cursor=Cursors.SizeAll;
     }
     void ModelMove(MouseEventArgs e){
+        if(Part==null&&modelDrag==MouseButtons.None){EdgeMove(e.Location);return;}
         if(Part!=null){
             if(pull?.Drag==true){PullMove(e.Location);return;}
             if(modelDrag==MouseButtons.None){
@@ -132,8 +142,10 @@ partial class Contour {
             }
             view.LabelAt(line,view.Width/2,y,Color.White,navy);return;
         }
-        view.Solid(model,yaw,elevation,modelZoom,modelPan,sel+1);
-        var extent=model.Extent;
+        var shown=extension?.Preview??model;
+        view.Solid(shown,yaw,elevation,modelZoom,modelPan,sel+1,camera:extension?.Camera,highlightSide:extension?.Edge.Side??hotSide);
+        if(extension!=null)DrawExtension();
+        var extent=shown.Extent;
         view.LabelAt($"Габарити   {Num(extent.X)} × {Num(extent.Y)} × {Num(extent.Z)} мм",
             view.Width/2,view.Height-24,Color.White,navy);
     }

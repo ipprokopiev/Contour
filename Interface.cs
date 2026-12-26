@@ -146,8 +146,9 @@ partial class Contour {
         documentTitle.Visible=doc.metal==null;
         flatButton.Chosen=!inModel;modelButton.Chosen=inModel;
         flatButton.Invalidate();modelButton.Invalidate();
-        modesButton.Enabled=saveButton.Enabled=pull==null;
-        undoButton.Enabled=pull==null&&history.Count>0;
+        left.Enabled=flatButton.Enabled=modelButton.Enabled=extension==null;
+        modesButton.Enabled=saveButton.Enabled=pull==null&&extension==null;
+        undoButton.Enabled=pull==null&&extension==null&&history.Count>0;
         documentTitle.Text=Part==null?documentName:inModel?"3D детайл":"Скица  ·  "+Part.Draft.Name;
         zoomValue.Text=Num((inModel?modelZoom:zoom)*100)+" %";
     }

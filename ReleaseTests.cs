@@ -31,6 +31,7 @@ partial class Contour {
             if(app.BuildMetal().FlatArea<=0)throw new Exception("Invalid example file");
         }
         app.TestReturnBox();
+        app.TestWallGrowth();
         app.TestPartGeometry();
         var fake=new Release("99.0.0",new string('A',64),50000,Convert.ToBase64String(new byte[64]));
         try{Release.Parse(JsonSerializer.SerializeToUtf8Bytes(fake));}

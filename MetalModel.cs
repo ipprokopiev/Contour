@@ -9,6 +9,11 @@ class MetalSettings {
     [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public double? LegacyRadius{get;set;}
     public double K{get;set;}=.4;
+    // A long extension can move the midpoint of the blank beyond a floor bend.
+    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public double? FloorX{get;set;}
+    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public double? FloorY{get;set;}
     [System.Text.Json.Serialization.JsonIgnore] public bool Valid=>Thickness>0&&K>=0&&K<=1;
 }
 
@@ -20,6 +25,10 @@ class RenderMesh {
 }
 
 sealed class MetalModel:RenderMesh {
+    public readonly record struct FreeEdge(int Side,Vector3 A,Vector3 B,Vector3 C,Vector3 D,Vector3 Direction){
+        public Vector3 Mid=>(A+B+C+D)/4;
+    }
+    public readonly List<FreeEdge> FreeEdges=[];
     public record struct Bend(double Offset,double Angle,double Radius,int Index){
         public double Width(MetalSettings m)=>Math.Abs(Angle)*(Radius+m.K*m.Thickness);
     }
@@ -88,6 +97,7 @@ sealed class MetalModel:RenderMesh {
         var max=Vector3.Max(Center+Extent/2,other.Center+other.Extent/2);
         Center=(max+min)/2;Extent=max-min;
         Faces.AddRange(other.Faces);Edges.AddRange(other.Edges);
+        FreeEdges.AddRange(other.FreeEdges);
         FlatArea+=other.FlatArea;Allowance+=other.Allowance;
     }
     public Vector3 Map(double u,double v,double depth){
@@ -117,6 +127,16 @@ sealed class MetalModel:RenderMesh {
             if(box!=null&&(alongX?box.Interior(v,u,v1,u1):box.Interior(u,v,u1,v1)))return;
             var a=P(u,v,1);var b=P(u1,v1,1);var c=P(u1,v1,-1);var d=P(u,v,-1);
             Faces.Add(new(a,b,c,d,true));Edges.Add((a,b));Edges.Add((c,d));
+            if(box==null||Math.Abs(u-u1)>.00001||Math.Abs(v-v1)<.001)return;
+            bool high=Math.Abs(u-sections[^1].End)<.00011;
+            if(!high&&Math.Abs(u)>.00011)return;
+            int side=(alongX?1:3)+(high?1:0);
+            if(!box.HasWall(side))return;
+            var flat=high?sections[^1]:sections[0];
+            float sign=high?1:-1;
+            float horizontal=sign*(float)Math.Cos(flat.Heading),vertical=sign*(float)Math.Sin(flat.Heading);
+            Vector3 direction=alongX?new(0,horizontal,vertical):new(horizontal,0,vertical);
+            FreeEdges.Add(new(side,a,b,c,d,direction));
         }
         foreach(var path in contours){
             var a=path[^1];
