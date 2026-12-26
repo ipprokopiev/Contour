@@ -12,6 +12,7 @@ class Sheet : System.Text.Json.Serialization.IJsonOnDeserialized {
  [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
  public bool locked{get;set;}
  public List<Item> list{get;set;}=[];
+ public List<SketchRelation> Links{get;set;}=[];
  [System.Text.Json.Serialization.JsonExtensionData] public Dictionary<string,JsonElement> extra{get;set;}=[];
  public void OnDeserialized(){
     // Older files could store a common radius instead of a value on each bend.
@@ -189,6 +190,7 @@ partial class Contour:Form {
         next=root.Deserialize<Sheet>();
         if(next.w<=0||next.h<=0||next.list.Any(o=>!Valid(o)))throw new JsonException();
         next.Fields();
+        SolveLinks(next.list,next.Links,[]);
         if(next.metal!=null&&!next.metal.Valid)throw new JsonException();
         if(next.part is {} part){
             if(next.metal!=null||part.Editing&&(part.Steps.Count==0||part.Draft==null))throw new JsonException();
@@ -277,10 +279,10 @@ partial class Contour:Form {
  void Delete(){
     if(Multi){
         if(group.Any(OwnerLocked)){status.Text=LockedHint;return;}
-        Push();foreach(int i in group.OrderDescending())doc.list.RemoveAt(i);Choose(0);return;
+        Push();foreach(int i in group.OrderDescending())RemoveSketchItem(i);Choose(0);return;
     }
     if(sel<0||Locked(Selected))return;
-    Push();doc.list.RemoveAt(sel);Choose(0);
+    Push();RemoveSketchItem(sel);Choose(0);
  }
  void Choose(int t,int index=-1,List<int> marks=null){
     hotSide=0;
@@ -314,7 +316,7 @@ partial class Contour:Form {
     else if(pull!=null)PullInspector();
     else if(SelectingRegions)RegionInspector();
     else if(Part!=null&&inModel)PartInspector();
-    else if(Multi){SelectionPanel();ElementList();}
+    else if(Multi){SelectionPanel();LinkPanel(false);ElementList();}
     else{
         if(Part!=null)SketchActions();
         if(CornerMode)CornerPanel();else ObjectPanel();
@@ -325,6 +327,7 @@ partial class Contour:Form {
  void ObjectPanel(){
     var o=Selected??doc.Fields();
     Dictionary<string,TextBox> cornerInputs=[];
+    Dictionary<string,TextBox> fields=[];
     string title=sel<0?(doc.metal==null?"Лист":"Ламарина"):names[(int)o["t"]]+" "+(sel+1);
     if(Part!=null&&sel<0)title="Рамка";
     if(FullFold(o))title=AlongX(o)?"Сгъвка по X":"Сгъвка по Y";
@@ -359,6 +362,8 @@ partial class Contour:Form {
         void Apply(){
             if(!o.ContainsKey(key)||box.Text==Num(FieldValue(o,key)))return;
             if(Parse(box.Text,out var v)&&SetValue(o,key,v)){UpdateBendInfo();RefreshHeader();
+                if(doc.Links.Count>0)foreach(var (field,input) in fields)
+                    if(!input.IsDisposed&&o.ContainsKey(field))input.Text=Num(FieldValue(o,field));
                 view.Invalidate();
                 if(key is "w" or "h" or "n" or "r"||IsCornerKey(key)){
                     foreach(var (k,input) in cornerInputs){
@@ -370,6 +375,7 @@ partial class Contour:Form {
             }
             box.Text=Num(FieldValue(o,key));
         }
+        fields[key]=box;
         if(IsCornerKey(key))cornerInputs[key]=box;
         box.TextChanged+=(_,_)=>Check();
         box.Leave+=(_,_)=>{Apply();if(!error.IsDisposed)error.Visible=false;frame.ShowError(false);};
@@ -380,6 +386,7 @@ partial class Contour:Form {
             Width=218,Height=76,ForeColor=muted,Font=Ui(13)});
     }
     right.Controls.Add(error);
+    LinkPanel(true);LinkPanel(false);
     if(Part==null)MetalControls(o,locked);
     if(sel>=0){
         if(locked)right.Controls.Add(ActionButton("Отключи елемента","\uE785",220,()=>ToggleLock(sel)));
@@ -399,6 +406,12 @@ partial class Contour:Form {
     }
     if((k is "w" or "h" or "r" or "d")&&v<=0||k=="n"&&(v<3||v>100||v%1!=0))return false;
     if(IsCornerKey(k)&&(v<0||v>FieldLimit(o,k)))return false;
+    int itemIndex=doc.list.IndexOf(o);
+    if(itemIndex>=0&&doc.Links.Any(l=>l.Uses(itemIndex))&&k is "x" or "y" or "x2" or "y2" or "d" or "w" or "h" or "r" or "n"){
+        var trial=CopyItems(doc.list);
+        trial[itemIndex][k]=v;
+        return ResolveSketch(trial,doc.Links,[itemIndex],true);
+    }
     Push();o[k]=v;
     if(IsCornerKey(k)&&k[0] is 'b' or 'c'){
         var paired=(k[0]=='c'?"b":"c")+k[1..];
@@ -506,6 +519,11 @@ partial class Contour:Form {
             float labelX=vertical?(box!=null&&o["x"]>box.BaseX?-35:35):0;
             float labelY=vertical?0:box!=null&&o["y"]<box.BaseY?18:-18;
             view.LabelAt(direction+Num(o["a"])+"°",(a.X+b.X)/2+labelX,(a.Y+b.Y)/2+labelY,Color.White,Color.Chocolate);
+        }else if(t==6&&IsGuide(doc.list,doc.Links,owner)){
+            var a=pts[0];var b=pts[1];
+            double len=Math.Max(1,Math.Sqrt(Dist2(a,b)));
+            PointF Along(double n)=>new((float)(a.X+(b.X-a.X)*n/len),(float)(a.Y+(b.Y-a.Y)*n/len));
+            for(double i=0;i<len;i+=Math.Max(14,len/1500))view.Line(active?blue:muted,Along(i),Along(Math.Min(i+8,len)));
         }else if(t==6)view.Line(c,pts[0],pts[1]);
         else{view.PathGL(9,active?pale:paper,pts);view.PathGL(2,c,pts,active?3:2);}
     }
@@ -526,6 +544,11 @@ partial class Contour:Form {
  }
  void MoveAxis(string key,double v){
     if(Selected==null||Locked(Selected))return;
+    if(doc.Links.Any(l=>l.Uses(sel))){
+        var trial=CopyItems(doc.list);ShiftBy(trial[sel],key=="x",v-Selected[key]);
+        if(ResolveSketch(trial,doc.Links,[sel],true))PanelFields();
+        return;
+    }
     Push();var o=Selected;
     if(FullFold(o))PlaceFold(o,AlongX(o),FoldCoordinate(o,v));
     else{
@@ -591,7 +614,11 @@ partial class Contour:Form {
         case 0 when FullFold(o):
             PlaceFold(o,AlongX(o),Math.Round(original[PositionKey(o)]+(AlongX(o)?dy:dx),2));
             foldPosition.Text=Num(FoldOffset(o));break;
-        case 0:foreach(string k in new[]{"x","y","x2","y2"})if(original.ContainsKey(k))o[k]=Math.Round(original[k]+(k[0]=='x'?dx:dy),2);break;
+        case 0:
+            var trial=doc.Links.Any(l=>l.Uses(sel))?CopyItems(doc.list):null;
+            foreach(string k in new[]{"x","y","x2","y2"})if(original.ContainsKey(k))(trial==null?o:trial[sel])[k]=Math.Round(original[k]+(k[0]=='x'?dx:dy),2);
+            if(trial!=null)ResolveSketch(trial,doc.Links,[sel],false);
+            break;
         case 1:case 5:if(r>0)o[drawTool==1?"d":"r"]=Math.Max(.01,Math.Round(drawTool==1?2*r:r,2));break;
         case 2:
             int pixelX=pos.X-foldPress.X,pixelY=pos.Y-foldPress.Y;
@@ -633,6 +660,6 @@ partial class Contour:Form {
     foreach(int i in new[]{1,2,4,5,6}){Begin(new Point(view.Width/2,view.Height/2),i,true);view.Refresh();if(!view.Ready||!Valid(Selected))throw new Exception("OpenGL test");}
     MoveAxis("x",23.39);MoveAxis("y",22.61);view.Refresh();
     if(!view.Ready||rx.IsEmpty||Math.Abs(Selected["x2"]-53.39)>.001)throw new Exception("Move test");
-    Undo();TestCorners();TestDimensions();TestRadiusDrag();TestFolds();TestSnap();TestLocks();TestLayout();TestMetal();TestPartUI();Close();
+    Undo();TestCorners();TestDimensions();TestRadiusDrag();TestFolds();TestSnap();TestLocks();TestLayout();TestMetal();TestLinkUI();TestPartUI();Close();
  }
 }

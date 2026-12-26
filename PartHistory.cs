@@ -69,7 +69,7 @@ partial class Contour {
                     // Its support and tilt have already been resolved at the source.
                     // Reattaching here would move the sketch when the face was cut.
                     s=EvaluateStep(s with{Plane=source.Plane with{Link=null},Width=source.Width,Height=source.Height,
-                        Frame=source.Frame,Items=source.Items},values) with{Plane=source.Plane};
+                        Frame=source.Frame,Items=source.Items,Links=source.Links},values) with{Plane=source.Plane};
                 }else s=EvaluateStep(Attach(s,result,sources),values);
                 if(s.Through){
                     if(!s.Cut||s.Depth==0||result.Faces.Count==0)

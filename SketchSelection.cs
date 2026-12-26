@@ -60,7 +60,9 @@ partial class Contour {
                     ShiftBy(o,true,Math.Round(b.X-a.X,2));ShiftBy(o,false,Math.Round(b.Y-a.Y,2));
                 }
             }catch(InvalidOperationException ex){status.Text="    "+ex.Message;return;}
-            Push();for(int i=0;i<group.Count;i++)doc.list[group[i]]=items[i];
+            var trial=CopyItems(doc.list);
+            for(int i=0;i<group.Count;i++)trial[group[i]]=items[i];
+            if(!ResolveSketch(trial,doc.Links,group,true))return;
             Choose(0,sel,group);return;
         }
         List<int> marks=drag.Extend?CurrentMarks():[];

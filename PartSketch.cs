@@ -51,6 +51,7 @@ partial class Contour {
         Push();
         Part.Draft=plane;Part.Editing=edit!=null&&!copy;Part.EditIndex=Part.Editing?Part.Steps.IndexOf(edit):-1;
         doc.w=w;doc.h=h;doc.list=edit?.Items.Select(o=>new Item(o)).ToList()??[];
+        doc.Links=edit?.Links?.ToList()??[];
         doc.extra.Clear();doc.locked=false;
         if(edit!=null)foreach(var (k,v) in edit.Frame)if(k!="w"&&k!="h")doc.extra[k]=JsonSerializer.SerializeToElement(v);
         RestorePart();requestedCut=copy?null:edit?.Inward??intent;Choose(0);Fit();
@@ -98,7 +99,7 @@ partial class Contour {
         requestedCut=null;regionView=null;Part.SelectedRegions=null;
         Adopt(next);
         Part.Draft=null;Part.Editing=false;Part.EditIndex=-1;activeStep=-1;reviewing=false;
-        doc.list=[];doc.extra.Clear();doc.locked=false;
+        doc.list=[];doc.Links=[];doc.extra.Clear();doc.locked=false;
         body=next;reference=[];picked=over=0;inModel=true;
         rx=ry=Rectangle.Empty;preview=null;position.Text="";
         Choose(0);modelZoom=1;modelPan=PointF.Empty;zoomValue.Text="100 %";view.Invalidate();
@@ -118,7 +119,7 @@ partial class Contour {
             throw new InvalidOperationException("Начертайте затворена фигура върху равнината.");
         var all=Part.Steps.ToList();
         var step=new PartStep(Part.Draft,doc.w,doc.h,doc.list,depth,cut,doc.Fields()){
-            Id=Part.NextId,Through=through,Regions=Part.SelectedRegions,Operation=mode,TargetBodies=targets};
+            Id=Part.NextId,Through=through,Regions=Part.SelectedRegions,Operation=mode,TargetBodies=targets,Links=doc.Links.ToList()};
         if(Part.Editing){
             var old=all[StepCount];
             var expressions=new Dictionary<string,string>(old.Expressions);

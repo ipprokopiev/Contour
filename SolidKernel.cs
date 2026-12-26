@@ -34,7 +34,10 @@ partial class Contour {
         for(int k=0;k<Math.Max(1,s.Items.Count);k++){
             var o=s.Items.Count==0?s.Frame:s.Items[k];
             int t=TypeOf(o);
-            if(t==6){lines.Add((o,k));continue;}
+            if(t==6){
+                if(!IsGuide(s.Items,s.Links,k))lines.Add((o,k));
+                continue;
+            }
             List<Segment> loop=[];
             string key=s.Items.Count==0?"frame":$"{t}.{o.GetValueOrDefault("uid",k+1)}";
             if(t==1){

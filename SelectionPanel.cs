@@ -9,6 +9,7 @@ partial class Contour {
         help.SetToolTip(clear,"Изчисти избора   ·   Esc");heading.Controls.Add(clear);right.Controls.Add(heading);
         var source=Caption($"Образец   ·   {names[TypeOf(Selected)]} {sel+1}",220,26);
         source.ForeColor=sideB;right.Controls.Add(source);
+        LinkPanel(true);
         if(!GroupWritable){
             PartNote("Отключете елементите, които ще се променят, от списъка по-долу.",65);return;
         }

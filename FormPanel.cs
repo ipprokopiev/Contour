@@ -55,7 +55,7 @@ partial class Contour {
             var source=sources[0];
             step=new(source?.Plane??Part.Draft,source?.Width??doc.w,source?.Height??doc.h,source?.Items??doc.list,360,false,source?.Frame??doc.Fields()){
                 SketchSource=source?.Id??0,Regions=ChosenAreas().Select(a=>a.Profile).ToArray(),
-                Id=Part.NextId,Operation=BodyMode.New,Form=new(kind,null,0,0,2)};
+                Id=Part.NextId,Operation=BodyMode.New,Form=new(kind,null,0,0,2),Links=source?.Links??doc.Links.ToList()};
         }else{
             var face=picked>0?body.Planes[picked-1]:null;
             var key=face?.BodyKey??body.Bodies.Keys.First();

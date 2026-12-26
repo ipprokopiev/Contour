@@ -96,6 +96,10 @@ partial class Contour {
                 o[k]=Eval(ItemKey(o,k),o[k]);
             if(o.TryGetValue("n",out var count)&&count%1!=0)throw new InvalidOperationException("Броят страни трябва да е цяло число.");
         }
+        if(s.Links is {Count:>0}){
+            var drivers=Enumerable.Range(0,items.Count).Where(i=>items[i].Keys.Any(k=>s.Expressions.ContainsKey(ItemKey(items[i],k))));
+            SolveLinks(items,s.Links,drivers);
+        }
         foreach(var shape in items.Append(frame))
             foreach(var key in shape.Keys.Where(IsCornerKey))
                 if(shape[key]<0||shape[key]>FieldLimit(shape,key)+1e-7)

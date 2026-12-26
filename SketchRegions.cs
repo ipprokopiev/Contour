@@ -55,7 +55,7 @@ partial class Contour {
         int uid=Part.Editing?(int)Part.Steps[StepCount].Items.Select(i=>i.GetValueOrDefault("uid")).DefaultIfEmpty().Max():0;
         uid=Math.Max(uid,(int)items.Select(i=>i.GetValueOrDefault("uid")).DefaultIfEmpty().Max());
         foreach(var o in items)if(!o.ContainsKey("uid"))o["uid"]=++uid;
-        var step=new PartStep(Part.Draft,doc.w,doc.h,items,1,false,doc.Fields());
+        var step=new PartStep(Part.Draft,doc.w,doc.h,items,1,false,doc.Fields()){Links=doc.Links};
         return BuildRegionView([step],false);
     }
     RegionView BuildRegionView(IEnumerable<PartStep> sketches,bool reuse){

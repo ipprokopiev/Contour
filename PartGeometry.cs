@@ -35,6 +35,8 @@ record PartStep(SketchPlane Plane,double Width,double Height,List<Item> Items,do
     [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)]
     public EdgeTreatment Treatment{get;init;}
     [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)]
+    public List<SketchRelation> Links{get;init;}
+    [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)]
     public FormFeature Form{get;init;}
     [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingDefault)]
     public BodyMode Operation{get;init;}

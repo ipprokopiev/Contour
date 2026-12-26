@@ -60,8 +60,9 @@ partial class Contour {
         var items=group.Select(i=>new Item(doc.list[i])).ToList();
         try{arrange(items);}
         catch(InvalidOperationException ex){status.Text="    "+ex.Message;return;}
-        Push();
-        for(int i=1;i<group.Count;i++)doc.list[group[i]]=items[i];
+        var trial=CopyItems(doc.list);
+        for(int i=1;i<group.Count;i++)trial[group[i]]=items[i];
+        if(!ResolveSketch(trial,doc.Links,group,true))return;
         Choose(0,sel,group);
     }
     void MatchShape(){
