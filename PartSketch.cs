@@ -16,6 +16,7 @@ partial class Contour {
         choosingPlane=false;requestedCut=null;cubeHover=0;regionView=null;
         picked=over=0;reference=[];body=null;activeStep=-1;reviewing=false;
         if(Part==null)return;
+        if(Parts!=null){inModel=true;body=Assemble(Part);return;}
         inModel=Part.Draft==null;
         body=BuildPart(Part.Steps.Take(StepCount));
         if(inModel)Adopt(body);

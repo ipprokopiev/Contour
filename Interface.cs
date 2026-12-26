@@ -49,8 +49,8 @@ partial class Contour {
         string[] modes=["2D скица","Ламарина","3D детайл","Сглобка"];
         var cards=new SoftButton[4];
         for(int i=0;i<4;i++){
-            var card=Btn(modes[i],i==2?NewPart:i==1?NewMetal:New);card.Card=i;card.Enabled=i<3;
-            card.AccessibleName=i==2?"Нов 3D детайл":i<2?"Нова "+modes[i]:modes[i]+" · Предстои";
+            var card=Btn(modes[i],i==3?NewAssembly:i==2?NewPart:i==1?NewMetal:New);card.Card=i;
+            card.AccessibleName=i==2?"Нов 3D детайл":"Нова "+modes[i];
             cards[i]=card;menu.Controls.Add(card);
         }
         void LayoutMenu(){
@@ -151,7 +151,7 @@ partial class Contour {
         exchangeButton.Enabled=pull==null&&rim==null&&feature==null&&extension==null&&!reviewing&&!SelectingRegions;
         RefreshPartTools();
         tools[2].Visible=Part==null;
-        fitButton.Text=Part==null?"Цял лист":inModel?"Детайл":"Рамка";
+        fitButton.Text=Parts!=null?"Сглобка":Part==null?"Цял лист":inModel?"Детайл":"Рамка";
         flatButton.Visible=modelButton.Visible=doc.metal!=null;
         pdfButton.Visible=doc.metal!=null||Part!=null&&inModel&&body?.MeshOnly!=true;
         pdfButton.Enabled=CanExportDrawing;
@@ -162,7 +162,7 @@ partial class Contour {
         modesButton.Enabled=saveButton.Enabled=pull==null&&extension==null;
         undoButton.Enabled=pull==null&&extension==null&&history.Count>0;
         if(rim!=null||feature!=null)pdfButton.Enabled=modesButton.Enabled=saveButton.Enabled=undoButton.Enabled=false;
-        documentTitle.Text=Part==null?documentName:inModel?"3D детайл":"Скица  ·  "+Part.Draft.Name;
+        documentTitle.Text=Part==null||Parts!=null?documentName:inModel?"3D детайл":"Скица  ·  "+Part.Draft.Name;
         zoomValue.Text=Num((inModel?modelZoom:zoom)*100)+" %";
     }
     void ElementList(){

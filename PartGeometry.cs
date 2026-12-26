@@ -63,6 +63,8 @@ record PartStep(SketchPlane Plane,double Width,double Height,List<Item> Items,do
 }
 class PartState {
     [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)]
+    public List<Component> Components{get;set;}
+    [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)]
     public string[] SelectedRegions{get;set;}
     public List<PartStep> Steps{get;set;}=[];
     public SketchPlane Draft{get;set;}

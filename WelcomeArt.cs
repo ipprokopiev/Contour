@@ -22,7 +22,7 @@ static class WelcomeArt {
             g.DrawRoundedRectangle(metal?active:border,bounds,curve);
             int y=bounds.Height/2;
             Text(g,title,88,y-24,bounds.Width-95,30,18,ink,true);
-            Text(g,kind==2?"Нов детайл  →":metal?"Нов лист  →":"Предстои",88,y+5,bounds.Width-95,22,14,metal?blue:muted,metal);
+            Text(g,kind==2?"Нов детайл  →":metal?"Нов лист  →":"Нова сглобка  →",88,y+5,bounds.Width-95,22,14,blue,true);
             var state=g.Save();
             g.TranslateTransform(16,y-30);g.ScaleTransform(.6f,.6f);
             using var outline=new Pen(C(90,110,141),2.6f){LineJoin=LineJoin.Round};

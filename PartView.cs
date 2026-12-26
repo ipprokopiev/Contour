@@ -7,6 +7,7 @@ partial class Contour {
     void PartNote(string text,int h=60)=>right.Controls.Add(new Label{
         Text=text,Width=216,Height=h,ForeColor=muted,Font=Ui(14),Padding=new Padding(3,3,0,0)});
     void PartInspector(){
+        if(Parts!=null){AssemblyPanel();return;}
         if(body.MeshOnly){
             right.Controls.Add(Title("STL мрежа",218,15));
             PartNote($"{body.Faces.Count} триъгълника\n{Num(body.Extent.X)} × {Num(body.Extent.Y)} × {Num(body.Extent.Z)} мм",68);
@@ -81,6 +82,10 @@ partial class Contour {
     }
     void DrawPart(){
         cubeFaces.Clear();cubeHome=Rectangle.Empty;
+        if(Parts!=null&&body.Faces.Count==0){
+            planeCards.Clear();view.Grid(0,0);
+            view.LabelAt(Parts.Count==0?"Добавете детайл от панела вдясно":"Всички детайли са скрити",view.Width/2,view.Height/2,Color.White,navy);return;
+        }
         if(body.Faces.Count==0&&pull==null&&!SelectingRegions){view.Grid(0,0);DrawPlanes();return;}
         var shown=hotBody!=null?body:pull?.Result??(pullTimer.Enabled?pull?.LastValid:null)??body;
         if(shown.Faces.Count==0&&!SelectingRegions&&pull==null){
@@ -108,9 +113,9 @@ partial class Contour {
         Axis(Vector3.UnitX,"X",Color.Firebrick);Axis(Vector3.UnitY,"Y",sideB);Axis(Vector3.UnitZ,"Z",blue);
     }
     int PartHit(Point pixel){
-        if(body.Faces.Count>0&&body.Planes.Count==0&&!SelectingRegions)return 0;
+        if(Parts==null&&body.Faces.Count>0&&body.Planes.Count==0&&!SelectingRegions)return 0;
         if(SelectingRegions)return RegionHit(pixel);
-        if(body.Planes.Count==0){
+        if(body.Planes.Count==0&&Parts==null){
             for(int i=0;i<planeCards.Count;i++){
                 using var path=new System.Drawing.Drawing2D.GraphicsPath();
                 path.AddPolygon(planeCards[i]);if(path.IsVisible(pixel))return i+1;
@@ -160,6 +165,7 @@ partial class Contour {
         if(modelDrag!=MouseButtons.Left||e.Button!=MouseButtons.Left||orbiting||Dist2(e.Location,partPress)>16)return;
         int hit=PartHit(e.Location);
         view.Capture=false;
+        if(Parts!=null){SelectComponent(hit);return;}
         if(SelectingRegions){if(hit>0)ToggleArea(hit-1);return;}
         if(body.Planes.Count==0){if(hit>0)PrincipalSketch(hit-1);return;}
         if(reviewing)return;

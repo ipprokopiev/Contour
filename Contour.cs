@@ -197,7 +197,8 @@ partial class Contour:Form {
         if(next.part is {} part){
             if(next.metal!=null||part.Editing&&(part.Steps.Count==0||part.Draft==null))throw new JsonException();
             if(part.Editing&&part.EditIndex>=part.Steps.Count)throw new JsonException();
-            part.Steps=BuildPart(part.Steps,part.Parameters).Resolved;
+            if(part.Components!=null)Assemble(part);
+            else part.Steps=BuildPart(part.Steps,part.Parameters).Resolved;
             part.NextId=Math.Max(part.NextId,part.Steps.Select(s=>s.Id).DefaultIfEmpty().Max()+1);
         }
     }catch(InvalidOperationException ex){
@@ -273,6 +274,7 @@ partial class Contour:Form {
         if(k==Keys.Escape&&SelectingRegions){if(Reusing)HideSketches();else EditContours();return true;}
         if(k==(Keys.Control|Keys.A)&&SelectingRegions){SelectVisibleAreas();return true;}
         if(k==Keys.Escape&&choosingPlane){CancelPlaneChoice();return true;}
+        if(Parts!=null&&k==Keys.Escape){SelectComponent(0);return true;}
         if(k==Keys.Escape){requestedCut=null;if(Part!=null&&inModel){SelectOperation(-1);}else if(inModel)SwitchMetalView(false);else Choose(0);return true;}
         if(k==Keys.Delete&&sel>=0&&!right.ContainsFocus){Delete();return true;}
     }
@@ -302,6 +304,7 @@ partial class Contour:Form {
     if(inModel){status.Text=ModelHint;view.Cursor=Cursors.Hand;}
     if(Part!=null&&inModel)status.Text=body.MeshOnly?"    STL   ·   Влачете за въртене   ·   Среден бутон за преместване":body.Faces.Count==0?"    Изберете равнина за първата скица.":"    Щракнете върху лице за избор   ·   Влачете за въртене   ·   Среден бутон за преместване";
     if(Part!=null&&!inModel&&t==0&&index<0)status.Text="    Начертайте затворен профил и натиснете „Завърши скицата“.";
+    if(Parts!=null)status.Text="    Щракнете върху детайл за избор   ·   Влачете за въртене   ·   Среден бутон за преместване";
     if(SelectingRegions)status.Text="    Щракнете за избор   ·   Влачете контура за дълбочина   ·   "+(Reusing?"Esc за изход":"Esc за редакция");
     if(!inModel&&t==0&&!OwnerLocked(index)){
         if(Multi)status.Text="    Зеленото е образецът   ·   Ctrl + щракване за промяна   ·   Esc за изход";
@@ -662,6 +665,6 @@ partial class Contour:Form {
     foreach(int i in new[]{1,2,4,5,6}){Begin(new Point(view.Width/2,view.Height/2),i,true);view.Refresh();if(!view.Ready||!Valid(Selected))throw new Exception("OpenGL test");}
     MoveAxis("x",23.39);MoveAxis("y",22.61);view.Refresh();
     if(!view.Ready||rx.IsEmpty||Math.Abs(Selected["x2"]-53.39)>.001)throw new Exception("Move test");
-    Undo();TestCorners();TestDimensions();TestRadiusDrag();TestFolds();TestSnap();TestLocks();TestLayout();TestMetal();TestLinkUI();TestPartUI();Close();
+    Undo();TestCorners();TestDimensions();TestRadiusDrag();TestFolds();TestSnap();TestLocks();TestLayout();TestMetal();TestLinkUI();TestPartUI();TestAssembly(true);Close();
  }
 }
