@@ -44,7 +44,7 @@ partial class Contour {
     }
     void SketchActions(){
         right.Controls.Add(Caption((Part.Editing?$"Редакция D{Part.Steps[StepCount].Id}":"Скица")+"   ·   "+Part.Draft.Name,220));
-        PartNote(requestedCut==true?"Начертайте контур и натиснете „Изрежи“ горе.":StepCount==0?"Изтеглете затворен контур или цялата празна рамка.":"Начертайте контур и изберете „Изтегли“ или „Изрежи“ горе.",56);
+        PartNote(StepCount==0?"Завършете скицата, за да изберете контури. Без фигури се използва цялата рамка.":"Натиснете „Завърши скицата“, за да изберете контури за изтегляне или изрязване.",78);
         right.Controls.Add(ActionButton("Откажи скицата","\uE711",220,CancelSketch));
         right.Controls.Add(Rule(216));
     }
@@ -68,15 +68,16 @@ partial class Contour {
     }
     void DrawPart(){
         cubeFaces.Clear();cubeHome=Rectangle.Empty;
-        if(body.Planes.Count==0&&pull==null){view.Grid(0,0);DrawPlanes();return;}
+        if(body.Planes.Count==0&&pull==null&&!SelectingRegions){view.Grid(0,0);DrawPlanes();return;}
         var shown=pull?.Result??(pullTimer.Enabled?pull?.LastValid:null)??body;
-        if(shown.Faces.Count==0){
+        if(shown.Faces.Count==0&&!SelectingRegions){
             view.LabelAt("Проверете скицата и дълбочината",view.Width/2,view.Height/2,Color.White,warning);return;
         }
-        var camera=pull?.Camera??shown;
+        var camera=SelectingRegions?regionView.Camera:pull?.Camera??shown;
         var (r,d,depth,factor)=view.Basis(camera,yaw,elevation,modelZoom);
         DrawFloor(camera,r,d,factor);
-        view.Solid(shown,yaw,elevation,modelZoom,modelPan,picked,over,camera);
+        if(shown.Faces.Count>0)view.Solid(shown,yaw,elevation,modelZoom,modelPan,picked,SelectingRegions?0:over,camera);
+        if(SelectingRegions)DrawRegions();
         if(pull!=null)DrawPull(pull,camera);
         DrawCube(r,d,depth);
         if(reviewing)view.LabelAt($"Преглед до D{Part.Steps[activeStep].Id}  ·  Esc за край",view.Width/2,30,blue,Color.White);
@@ -90,6 +91,7 @@ partial class Contour {
         Axis(Vector3.UnitX,"X",Color.Firebrick);Axis(Vector3.UnitY,"Y",sideB);Axis(Vector3.UnitZ,"Z",blue);
     }
     int PartHit(Point pixel){
+        if(SelectingRegions)return RegionHit(pixel);
         if(body.Planes.Count==0){
             for(int i=0;i<planeCards.Count;i++){
                 using var path=new System.Drawing.Drawing2D.GraphicsPath();
@@ -126,6 +128,7 @@ partial class Contour {
         if(modelDrag!=MouseButtons.Left||e.Button!=MouseButtons.Left||orbiting||Dist2(e.Location,partPress)>16)return;
         int hit=PartHit(e.Location);
         view.Capture=false;
+        if(SelectingRegions){if(hit>0)ToggleArea(hit-1);return;}
         if(body.Planes.Count==0){if(hit>0)PrincipalSketch(hit-1);return;}
         if(reviewing)return;
         picked=hit;over=0;activeStep=-1;

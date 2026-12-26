@@ -25,6 +25,7 @@ partial class Contour {
         var drill=new PartStep(top,width,height,[hole],-30,true,new());
         var drilled=BuildPart([Block(0),drill]);
         CheckVolume(drilled,120000-20*25*Math.PI,.00001);
+        TestRegions();
         var through=BuildPart([Block(0),drill with{Depth=-1,Through=true}]);
         var saved=JsonSerializer.Deserialize<List<PartStep>>(JsonSerializer.Serialize(through.Resolved));
         saved[0]=saved[0] with{Depth=60};
@@ -60,6 +61,21 @@ partial class Contour {
             throw new Exception("Legacy dependent faces");
         TestHistory();
     }
+    void TestRegions(){
+        Item rect=new(){{"t",4},{"x",10},{"y",10},{"w",80},{"h",40}};
+        Item circle=new(){{"t",1},{"x",50},{"y",30},{"d",10}};
+        var s=Block(0) with{Items=[rect,circle],Regions=["4.1"]};
+        CheckVolume(BuildPart([s]),(3200-25*Math.PI)*20,.0001);
+        CheckVolume(BuildPart([s with{Regions=["1.2|4.1"]}]),25*Math.PI*20,.0001);
+        CheckVolume(BuildPart([s with{Regions=["4.1","1.2|4.1"]}]),64000);
+        var crossed=s with{Items=[rect,new(){{"t",4},{"x",40},{"y",0},{"w",10},{"h",60}}],Regions=["4.1|4.2"]};
+        CheckVolume(BuildPart([crossed]),8000);
+        CheckVolume(BuildPart([crossed with{Regions=["4.1#0"]}]),24000);
+        CheckVolume(BuildPart([crossed with{Regions=["4.1#1"]}]),32000);
+        var edited=JsonSerializer.Deserialize<PartStep>(JsonSerializer.Serialize(s));
+        edited.Items[1]["d"]=20;
+        CheckVolume(BuildPart([edited]),(3200-100*Math.PI)*20,.0001);
+    }
     void TestHistory(){
         doc=JsonSerializer.Deserialize<Sheet>(File.ReadAllText("Examples/Parametric.json"));
         var vars=new Dictionary<string,string>(Part.Parameters){["Дебелина"]="2 * (16 + 4)",["Диаметър"]="12,5"};
@@ -87,6 +103,7 @@ partial class Contour {
         CheckVolume(BuildPart([ring]),Math.PI*(144-36)*20,.0001);
     }
     void TestPartUI(){
+        TestRegionUI();
         doc=new(){part=new()};history.Clear();Open();Fit();view.Refresh();
         if(!view.Ready||planeCards.Count!=3||!partTools.Visible)throw new Exception("Part mode");
         for(int i=0;i<3;i++){
@@ -165,5 +182,54 @@ partial class Contour {
         string before=JsonSerializer.Serialize(doc);
         try{ApplyHistory([Part.Steps[1]],Part.Parameters,0);}catch(InvalidOperationException){}
         if(JsonSerializer.Serialize(doc)!=before)throw new Exception("Rollback failed edit");
+    }
+    void TestRegionUI(){
+        doc=new(){part=new()};history.Clear();Open();Fit();
+        BeginSketch(Block(0).Plane,100,60);
+        doc.list=[new(){{"t",4},{"x",10},{"y",10},{"w",80},{"h",40}},
+            new(){{"t",1},{"x",50},{"y",30},{"d",10}}];
+        finishTool.PerformClick();view.Refresh();
+        if(!SelectingRegions||addTool.Enabled||cutTool.Enabled||regionView.Areas.Count!=2||!view.Ready)
+            throw new Exception("Finish sketch for selection");
+        void Pick(double x){
+            var pt=Point.Round(RegionPoint(new(x,30)));
+            var e=new MouseEventArgs(MouseButtons.Left,1,pt.X,pt.Y,0);
+            ModelDown(e);PartMouseUp(e);
+        }
+        Pick(20);Pick(50);
+        if(Part.SelectedRegions.Length!=2)throw new Exception("Select multiple areas");
+        Pick(50);
+        if(!Part.SelectedRegions.SequenceEqual(new[]{"4.1"})||!addTool.Enabled)throw new Exception("Select outer area");
+        addTool.PerformClick();CheckVolume(pull.Result,(3200-25*Math.PI)*20);
+        ClosePull(false);
+        if(!SelectingRegions||Part.SelectedRegions.Length!=1)throw new Exception("Back to contours");
+        doc=JsonSerializer.Deserialize<Sheet>(JsonSerializer.Serialize(doc));Open();Fit();view.Refresh();
+        if(!SelectingRegions||!addTool.Enabled)throw new Exception("Reopen finished sketch");
+        addTool.PerformClick();ClosePull(true);view.Refresh();
+        if(SelectingRegions||Part.Steps.Single().Items.Count!=2)throw new Exception("Store full sketch");
+        Undo();view.Refresh();
+        if(!SelectingRegions||Part.SelectedRegions.Length!=1)throw new Exception("Undo extrusion");
+        Redo();view.Refresh();
+        var step=Part.Steps.Single();
+        BeginSketch(step.Plane,step.Width,step.Height,step);
+        finishTool.PerformClick();view.Refresh();
+        if(!Part.SelectedRegions.SequenceEqual(new[]{"4.1"}))throw new Exception("Restore edited regions");
+        Pick(50);addTool.PerformClick();ClosePull(true);
+        CheckVolume(body,64000);
+        picked=body.Planes.FindIndex(p=>p.Plane.N.Z>.99)+1;
+        OnFace();doc.list=[new(){{"t",1},{"x",20},{"y",20},{"d",10}},
+            new(){{"t",1},{"x",60},{"y",20},{"d",8}}];
+        finishTool.PerformClick();view.Refresh();
+        ToggleArea(1);cutTool.PerformClick();
+        CheckVolume(pull.Result,64000-16*Math.PI*10);
+        ClosePull(true);
+        CheckVolume(body,64000-16*Math.PI*10);
+        SelectOperation(1);
+        ((SoftButton)right.Controls["copySketch"]).PerformClick();
+        if(Part.Editing||StepCount!=2||doc.list.Count!=2||inModel)throw new Exception("Copy sketch");
+        finishTool.PerformClick();ToggleArea(0);cutTool.PerformClick();ClosePull(true);
+        CheckVolume(body,64000-41*Math.PI*10);
+        if(Part.Steps.Count!=3||Part.Steps[1].Regions.SequenceEqual(Part.Steps[2].Regions))
+            throw new Exception("Reuse separate profiles");
     }
 }

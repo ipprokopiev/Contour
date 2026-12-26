@@ -36,6 +36,12 @@ partial class Contour {
         if(!s.Suppressed){
             right.Controls.Add(ActionButton("Размери и формули","\uE9D9",220,()=>ParameterDialog(index),true));
             right.Controls.Add(ActionButton("Редактирай скицата","\uE70F",220,()=>BeginSketch(s.Plane,s.Width,s.Height,s),false,false));
+            if(!reviewing&&s.Items.Count>0){
+                var copy=ActionButton("Копирай скицата","\uE8C8",220,()=>BeginSketch(s.Plane,s.Width,s.Height,s,true));
+                copy.Name="copySketch";
+                help.SetToolTip(copy,"Нова операция с независимо копие на контурите в същата равнина.");
+                right.Controls.Add(copy);
+            }
             right.Controls.Add(ActionButton(reviewing?"Целият детайл":"Преглед до тук","\uE890",220,()=>SelectOperation(index,!reviewing)));
         }
         var row=new Surface{Width=220,Height=38};

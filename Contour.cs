@@ -215,6 +215,7 @@ partial class Contour:Form {
         Undo();return true;
     }
         if(k==Keys.Home&&!right.ContainsFocus){Fit();return true;}
+        if(k==Keys.Escape&&SelectingRegions){EditContours();return true;}
         if(k==Keys.Escape&&choosingPlane){CancelPlaneChoice();return true;}
         if(k==Keys.Escape){requestedCut=null;if(Part!=null&&inModel){SelectOperation(-1);}else if(inModel)SwitchMetalView(false);else Choose(0);return true;}
         if(k==Keys.Delete&&sel>=0&&!right.ContainsFocus){Delete();return true;}
@@ -238,12 +239,14 @@ partial class Contour:Form {
     if(t==0&&OwnerLocked(index))status.Text=LockedHint;
     if(inModel){status.Text=ModelHint;view.Cursor=Cursors.Hand;}
     if(Part!=null&&inModel)status.Text=body.Planes.Count==0?"    Изберете равнина за първата скица.":"    Щракнете върху лице за избор   ·   Влачете за въртене   ·   Среден бутон за преместване";
-    if(Part!=null&&!inModel&&t==0&&index<0)status.Text="    Начертайте затворен профил и изберете „Изтегли“ или „Изрежи“.";
+    if(Part!=null&&!inModel&&t==0&&index<0)status.Text="    Начертайте затворен профил и натиснете „Завърши скицата“.";
+    if(SelectingRegions)status.Text="    Изберете области и натиснете „Изтегли“ или „Изрежи“   ·   Esc за редакция";
     view.Focus();PanelFields();view.Invalidate();
  }
  void PanelFields(){
     RefreshHeader();right.SuspendLayout();Clear(right);right.AutoScrollPosition=Point.Empty;
     if(pull!=null)PullInspector();
+    else if(SelectingRegions)RegionInspector();
     else if(Part!=null&&inModel)PartInspector();
     else{
         if(Part!=null)SketchActions();

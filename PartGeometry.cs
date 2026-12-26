@@ -27,6 +27,9 @@ record SketchPlane(string Name,P3 Origin,P3 U,P3 V,FaceLink Link=null){
     }
 }
 record PartStep(SketchPlane Plane,double Width,double Height,List<Item> Items,double Depth,bool Cut,Item Frame){
+    // Null preserves the even-odd behavior of sketches saved before area selection.
+    [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)]
+    public string[] Regions{get;init;}
     [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingDefault)]
     public bool Through{get;init;}
     public int Id{get;init;}
@@ -35,6 +38,8 @@ record PartStep(SketchPlane Plane,double Width,double Height,List<Item> Items,do
     public Dictionary<string,string> Expressions{get;init;}=[];
 }
 class PartState {
+    [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)]
+    public string[] SelectedRegions{get;set;}
     public List<PartStep> Steps{get;set;}=[];
     public SketchPlane Draft{get;set;}
     public bool Editing{get;set;}

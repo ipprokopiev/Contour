@@ -1,7 +1,7 @@
 partial class Contour {
     readonly FlowLayoutPanel partTools=new SidePanel{
         Dock=DockStyle.Top,Height=56,Padding=new Padding(12,5,0,0),BackColor=Color.White,WrapContents=false};
-    SoftButton sketchTool,addTool,cutTool,parameterTool,isoTool;
+    SoftButton sketchTool,finishTool,addTool,cutTool,parameterTool,isoTool;
     bool choosingPlane;
     bool? requestedCut;
 
@@ -17,6 +17,8 @@ partial class Contour {
         }
         sketchTool=Add("Нова скица",145,()=>StartSketch(null),"Започнете върху избраното лице или изберете равнина.","\uE70F");
         sketchTool.Quiet=false;
+        finishTool=Add("Завърши скицата",185,CompleteSketch,"Изберете затворени области за 3D операция.","\uE73E");
+        finishTool.ForeColor=Color.White;finishTool.BackColor=blue;
         Separator();
         addTool=Add("Изтегли",122,()=>StartFeature(false),"Добавете материал от скица.");
         addTool.IconId=9;
@@ -31,24 +33,31 @@ partial class Contour {
     }
     void RefreshPartTools(){
         if(Part==null)return;
-        bool model=inModel&&!reviewing&&pull==null;
+        bool model=inModel&&!reviewing&&pull==null&&!SelectingRegions;
+        finishTool.Visible=!inModel;
+        sketchTool.Visible=inModel;
         parameterTool.Enabled=model;
         sketchTool.Enabled=model;
         sketchTool.Chosen=choosingPlane&&requestedCut==null;
         sketchTool.Invalidate();
         isoTool.Enabled=inModel;
-        addTool.Enabled=!reviewing&&pull==null;
+        addTool.Enabled=!reviewing&&pull==null&&(!SelectingRegions||Part.SelectedRegions.Length>0);
         cutTool.Enabled=addTool.Enabled&&StepCount>0;
-        addTool.Chosen=requestedCut==false;cutTool.Chosen=requestedCut==true;
+        addTool.Chosen=requestedCut==false&&(addTool.Enabled||pull!=null);
+        cutTool.Chosen=requestedCut==true&&(cutTool.Enabled||pull!=null);
         addTool.Invalidate();cutTool.Invalidate();
     }
     void StartFeature(bool cut){
         if(pull!=null||reviewing||cut&&StepCount==0)return;
-        if(inModel){StartSketch(cut);return;}
+        if(inModel&&!SelectingRegions){StartSketch(cut);return;}
+        if(SelectingRegions&&Part.SelectedRegions.Length==0)return;
+        if(!inModel&&(doc.list.Count>1||Part.Editing&&Part.Steps[StepCount].Regions!=null)){
+            requestedCut=cut;CompleteSketch();return;
+        }
         view.Focus();requestedCut=cut;Extrude(cut);
     }
     void StartSketch(bool? feature){
-        if(!inModel||Part==null||reviewing||pull!=null)return;
+        if(!inModel||Part==null||reviewing||pull!=null||SelectingRegions)return;
         view.Focus();
         requestedCut=feature;
         if(picked>0){OnFace();return;}

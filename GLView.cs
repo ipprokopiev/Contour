@@ -27,6 +27,7 @@ partial class GLView:Control {
     [DllImport(GL)] static extern void glClearColor(float r,float g,float b,float a);
     [DllImport(GL)] static extern void glClear(int flags);
     [DllImport(GL)] static extern void glColor3ub(byte r,byte g,byte b);
+    [DllImport(GL)] static extern void glColor4ub(byte r,byte g,byte b,byte a);
     [DllImport(GL)] static extern void glBegin(int mode);
     [DllImport(GL)] static extern void glVertex2d(double x,double y);
     [DllImport(GL)] static extern void glEnd();
@@ -69,7 +70,7 @@ partial class GLView:Control {
         glEnd();
     }
     public void PathGL(int mode,Color c,IEnumerable<PointF> pts,float width=2){
-        glLineWidth(width);glColor3ub(c.R,c.G,c.B);glBegin(mode);
+        glLineWidth(width);glColor4ub(c.R,c.G,c.B,c.A);glBegin(mode);
         foreach(var p in pts)glVertex2d(p.X,p.Y);
         glEnd();
     }

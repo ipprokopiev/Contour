@@ -13,7 +13,7 @@ partial class Contour {
     static readonly string[] planeNames=["XY  ·  Отгоре","XZ  ·  Отпред","YZ  ·  Отстрани"];
 
     void RestorePart(){
-        choosingPlane=false;requestedCut=null;cubeHover=0;
+        choosingPlane=false;requestedCut=null;cubeHover=0;regionView=null;
         picked=over=0;reference=[];body=null;activeStep=-1;reviewing=false;
         if(Part==null)return;
         inModel=Part.Draft==null;
@@ -22,6 +22,10 @@ partial class Contour {
         if(!inModel){
             reference=body.Section(Part.Draft,-1);
             if(reference.Count==0)reference=body.Section(Part.Draft,1);
+            if(Part.SelectedRegions!=null){
+                try{ShowRegions(BuildRegions(),Part.SelectedRegions);}
+                catch(InvalidOperationException){Part.SelectedRegions=null;}
+            }
         }
     }
     void NewPart(){
@@ -42,14 +46,14 @@ partial class Contour {
             StepCount==0?"Начертайте профил или изтеглете цялата рамка без скицирани елементи.":"Равнината минава през началото на осите в центъра на рамката.");
         if(size!=null)BeginSketch(SketchPlane.Principal(index,size[0],size[1]),size[0],size[1]);
     }
-    void BeginSketch(SketchPlane plane,double w,double h,PartStep edit=null){
+    void BeginSketch(SketchPlane plane,double w,double h,PartStep edit=null,bool copy=false){
         var intent=requestedCut;
         Push();
-        Part.Draft=plane;Part.Editing=edit!=null;Part.EditIndex=edit==null?-1:Part.Steps.IndexOf(edit);
+        Part.Draft=plane;Part.Editing=edit!=null&&!copy;Part.EditIndex=Part.Editing?Part.Steps.IndexOf(edit):-1;
         doc.w=w;doc.h=h;doc.list=edit?.Items.Select(o=>new Item(o)).ToList()??[];
         doc.extra.Clear();doc.locked=false;
         if(edit!=null)foreach(var (k,v) in edit.Frame)if(k!="w"&&k!="h")doc.extra[k]=JsonSerializer.SerializeToElement(v);
-        RestorePart();requestedCut=edit?.Cut??intent;Choose(0);Fit();
+        RestorePart();requestedCut=copy?null:edit?.Cut??intent;Choose(0);Fit();
     }
     static SketchPlane FaceFrame(PartBody.Surface face,out double w,out double h){
         var n=face.Plane.N;
@@ -91,7 +95,7 @@ partial class Contour {
         Part.NextId=Math.Max(Part.NextId,Part.Steps.Select(s=>s.Id).DefaultIfEmpty().Max()+1);
     }
     void FinishSketch(PartBody next){
-        requestedCut=null;
+        requestedCut=null;regionView=null;Part.SelectedRegions=null;
         Adopt(next);
         Part.Draft=null;Part.Editing=false;Part.EditIndex=-1;activeStep=-1;reviewing=false;
         doc.list=[];doc.extra.Clear();doc.locked=false;
@@ -112,7 +116,8 @@ partial class Contour {
         if(doc.list.Count==0&&StepCount>0)
             throw new InvalidOperationException("Начертайте затворена фигура върху равнината.");
         var all=Part.Steps.ToList();
-        var step=new PartStep(Part.Draft,doc.w,doc.h,doc.list,depth,cut,doc.Fields()){Id=Part.NextId,Through=through};
+        var step=new PartStep(Part.Draft,doc.w,doc.h,doc.list,depth,cut,doc.Fields()){
+            Id=Part.NextId,Through=through,Regions=Part.SelectedRegions};
         if(Part.Editing){
             var old=all[StepCount];
             var expressions=new Dictionary<string,string>(old.Expressions);

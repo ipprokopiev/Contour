@@ -31,14 +31,17 @@ partial class Contour {
         double initial=previous!=null&&previous.Cut==cut?(cut?-previous.Depth:previous.Depth):cut?10:20;
         var plane=Part.Draft;
         double x=doc.w/2,y=doc.h/2;
-        if(doc.list.Count>0){
+        if(SelectingRegions){
+            var anchor=regionView.Areas.First(a=>Part.SelectedRegions.Contains(a.Key)).Anchor();
+            x=anchor.x;y=anchor.y;
+        }else if(doc.list.Count>0){
             var o=doc.list[0];
             x=o["x"];y=o["y"];
             if(TypeOf(o)==4){x+=o["w"]/2;y+=o["h"]/2;}
             if(TypeOf(o)==6){x=doc.list.Average(l=>l["x"]);y=doc.list.Average(l=>l["y"]);}
         }
         pull=new(cut,initial){Anchor=plane.World(x,y).Float(),Through=cut&&previous?.Through==true};
-        inModel=true;requestedCut=cut;position.Text="";
+        inModel=true;over=0;requestedCut=cut;position.Text="";
         Choose(0);FitModel();
         var n=plane.N;
         if(Math.Abs(n.Z)<.9)yaw=Math.Atan2(n.X,n.Y)+.62;
@@ -50,7 +53,7 @@ partial class Contour {
         var p=pull;
         right.Controls.Add(Title(p.Cut?"Изрязване":"Изтегляне",220,16));
         right.Controls.Add(Caption($"Скица   ·   {Part.Draft.Name}",216));
-        PartNote(doc.list.Count==0?"Цялата рамка":$"Елементи в скицата   ·   {doc.list.Count}",31);
+        PartNote(Part.SelectedRegions is {} keys?$"Избрани контури   ·   {keys.Length}":doc.list.Count==0?"Цялата рамка":$"Елементи в скицата   ·   {doc.list.Count}",31);
         right.Controls.Add(Rule(215));
         right.Controls.Add(Caption("Дълбочина (мм)",218));
         p.Field=new TextBox{Text=DepthText(p.Value)};
@@ -83,7 +86,7 @@ partial class Contour {
         right.Controls.Add(p.Note);
         p.Apply=ActionButton("Приложи","\uE73E",216,()=>ClosePull(true),true);
         right.Controls.Add(p.Apply);
-        right.Controls.Add(ActionButton("Към скицата","\uE72B",216,()=>ClosePull(false)));
+        right.Controls.Add(ActionButton(regionView==null?"Към скицата":"Към контурите","\uE72B",216,()=>ClosePull(false)));
     }
     void UpdatePull(){
         pullTimer.Stop();
@@ -115,7 +118,7 @@ partial class Contour {
         if(apply&&p.Result==null){UpdatePull();if(p.Result==null)return;}
         pullTimer.Stop();view.Capture=false;pull=null;
         if(apply){Push();FinishSketch(p.Result);}
-        else{inModel=false;Choose(0);}
+        else{inModel=regionView!=null;Choose(0);}
     }
     void DrawPull(PullPreview p,RenderMesh camera){
         p.Label=Rectangle.Empty;p.Axis=Vector2.Zero;
