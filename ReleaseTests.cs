@@ -4,6 +4,8 @@ partial class Contour {
     // These checks do not require a desktop, a GPU or a GitHub connection.
     static void ReleaseTests(){
         using var app=new Contour();
+        foreach(var name in new[]{"Планка.2","Планка.2.json","Планка.2.CNTR1","Планка.2.JSON.cntr1"})
+            if(ProjectPath(name)!="Планка.2.cntr1")throw new Exception("Project extension");
         if(app.tools.ContainsKey(3)||!app.tools.ContainsKey(4))
             throw new Exception("Unexpected sketch tools");
         if(app.updateButton.Right>app.home.Width-176||app.updateLabel.Right>app.updateButton.Left)

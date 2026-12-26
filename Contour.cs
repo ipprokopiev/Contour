@@ -139,21 +139,37 @@ partial class Contour:Form {
  double[] Ask(string title,string[] fields,double[] values,Func<double[],bool> valid,string note=null){
     return AskValues(title,fields,values,valid,note);
  }
+ const string ProjectExtension=".cntr1";
+ const string ProjectFilter="Contour (*"+ProjectExtension+")|*"+ProjectExtension;
+ static string ProjectPath(string path){
+    // Windows may append the default extension to an explicitly typed old name.
+    if(path.EndsWith(ProjectExtension,StringComparison.OrdinalIgnoreCase))
+        path=path[..^ProjectExtension.Length];
+    if(path.EndsWith(".json",StringComparison.OrdinalIgnoreCase))
+        path=path[..^5];
+    return path+ProjectExtension;
+ }
  void Save(){
     view.Focus();
-    using var d=new SaveFileDialog{Filter="Contour (*.json)|*.json",FileName="Contour.json"};
+    using var d=new SaveFileDialog{Filter=ProjectFilter,DefaultExt=ProjectExtension[1..],AddExtension=true,
+        FileName=ProjectPath(documentName),OverwritePrompt=true};
     if(d.ShowDialog(this)!=DialogResult.OK)return;
     try{
+        string path=ProjectPath(d.FileName);
+        if(!string.Equals(path,d.FileName,StringComparison.OrdinalIgnoreCase)&&File.Exists(path)&&
+           MessageBox.Show(this,$"Файлът „{Path.GetFileName(path)}“ вече съществува. Да го заменя?","Contour",
+               MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
         string json=JsonSerializer.Serialize(doc);
-        File.WriteAllText(d.FileName,json);
+        File.WriteAllText(path,json);
         savedSketch=json;
-        documentName=Path.GetFileNameWithoutExtension(d.FileName);
-        RememberFile(d.FileName);
-        RefreshHeader();status.Text="    Запазено в "+d.FileName;
+        documentName=Path.GetFileNameWithoutExtension(path);
+        RememberFile(path);
+        RefreshHeader();status.Text="    Запазено в "+path;
     }catch(Exception e){MessageBox.Show(this,e.Message,"Contour");}
  }
  void LoadFile(){
-    using var d=new OpenFileDialog{Filter="Contour (*.json)|*.json"};
+    using var d=new OpenFileDialog{DefaultExt=ProjectExtension[1..],
+        Filter="Проекти на Contour (*.cntr1, *.json)|*.cntr1;*.json|"+ProjectFilter+"|Стари проекти (*.json)|*.json"};
     if(d.ShowDialog(this)==DialogResult.OK)OpenSketch(d.FileName);
  }
  bool CanReplaceSketch(){
