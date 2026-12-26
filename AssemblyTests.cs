@@ -53,6 +53,11 @@ partial class Contour {
         if(Parts[1].Gap!=50)throw new Exception("Slider limit");
         Undo();if(Parts[1].Joint.Travel!=null)throw new Exception("Motion undo");
         Redo();if(Parts[1].Joint.Travel.Kind!=TravelKind.Slider||Parts[1].Gap!=50)throw new Exception("Motion redo");
+        var demo=JsonSerializer.Deserialize<Sheet>(File.ReadAllText("Examples/Contact.cntr1"));
+        CommitAssembly(demo.part.Components,3,true);BeginJoint(Parts[2]);jointMode.Move(12);view.Refresh();
+        if(body.Contacts?.SetEquals([3,5])!=true||Math.Abs(jointMode.Candidate.Gap-5)>.002)throw new Exception("Contact highlight");
+        jointMode.Move(0);if(body.Contacts!=null||jointMode.Candidate.Gap!=0)throw new Exception("Contact release");
+        EndJoint(false);
         var box=JsonSerializer.Deserialize<Sheet>(File.ReadAllText("Examples/Assembly.cntr1"));
         CommitAssembly(box.part.Components,2,true);BeginJoint(null);
         if(!jointMode.Faces.Any(f=>f.Owner==1)||!jointMode.Faces.Any(f=>f.Owner==2))throw new Exception("Sheet faces");
@@ -79,6 +84,7 @@ partial class Contour {
         }
     }
     void TestTravel(){
+        TestCollisions();
         var demo=JsonSerializer.Deserialize<Sheet>(File.ReadAllText("Examples/Motion.cntr1"));
         var preview=Assemble(demo.part);
         if(preview.Faces.Select(f=>f.BendId).Distinct().Count()!=3||

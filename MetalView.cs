@@ -35,7 +35,8 @@ partial class GLView {
             float diffuse=Math.Max(0,Vector3.Dot(n,light));
             float spec=MathF.Pow(MathF.Max(0,Vector3.Dot(n,Vector3.Normalize(depth+light))),20);
             int value=(int)((f.Wall?72:120)+80*diffuse+25*spec);
-            if(highlightBody!=null&&f.BodyKey==highlightBody)glColor3ub(44,(byte)(118+diffuse*55),245);
+            if(model.Contacts?.Contains(f.BendId)==true)glColor3ub((byte)(185+diffuse*65),65,40);
+            else if(highlightBody!=null&&f.BodyKey==highlightBody)glColor3ub(44,(byte)(118+diffuse*55),245);
             else if(selected>0&&f.BendId==selected)glColor3ub((byte)(value/4),(byte)(value-26),(byte)(value/2+142));
             else if(hover>0&&f.BendId==hover)glColor3ub(101,188,253);
             else if(model is PartBody){

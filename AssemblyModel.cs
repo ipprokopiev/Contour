@@ -38,7 +38,7 @@ partial class Contour {
         midpoint=(min+max)*.5f;
         return new(size.X,size.Y,size.Z);
     }
-    PartBody Assemble(PartState state){
+    PartBody Assemble(PartState state,bool includeHidden=false){
         if(state.Draft!=null||state.Editing||state.Steps.Count!=0)throw new InvalidDataException("Невалидна сглобка.");
         var items=state.Components;
         var result=new PartBody{MeshOnly=true};
@@ -76,7 +76,7 @@ partial class Contour {
                 items[i]=c=c with{Center=items[j].Center+offset*Math.Sign(c.Direction)};
             }
             if(!float.IsFinite(c.Center.Float().Length()))throw new InvalidDataException("Невалидно положение.");
-            if(c.Hidden)continue;
+            if(c.Hidden&&!includeHidden)continue;
             var center=c.Center.Float();
             // The rotated bounding box of an asymmetric part may have shifted.
             var shift=center-midpoint;

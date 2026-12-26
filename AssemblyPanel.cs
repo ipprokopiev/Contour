@@ -7,6 +7,8 @@ partial class Contour {
         savedSketch=null;history.Clear();redo.Clear();Open();Fit();
     }
     void SelectComponent(int id){
+        if(body.Contacts!=null)status.Text="    Щракнете върху детайл за избор   ·   Влачете за въртене";
+        body.Contacts=null;
         picked=id;over=0;PanelFields();view.Invalidate();
     }
     void CommitAssembly(List<Component> next,int selection,bool fit=false){
@@ -45,6 +47,7 @@ partial class Contour {
         right.Controls.Add(Title($"Сглобка   ·   {Parts.Count}",218,15));
         void Button(string text,Action run,bool primary=false)=>right.Controls.Add(ActionButton(text,"",216,run,primary,false));
         Button("Добави детайл…",AddComponents,true);
+        if(Parts.Count>1)Button("Провери за сблъсъци",CheckAssembly);
         if(Parts.Count==0){
             PartNote("Изберете един или няколко 3D детайла или листа от ламарина. Първият детайл се фиксира в началото на координатната система.",148);
             PartNote("Формати   .cntr1, STEP, STL",50);return;

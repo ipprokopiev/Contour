@@ -29,7 +29,7 @@ partial class Contour {
         bool rotate=travel.Kind==TravelKind.Revolute;
         string unit=rotate?"°":" мм";
         const int steps=10000;
-        int Tick(double value)=>(int)Math.Round((value-travel.Min)/(travel.Max-travel.Min)*steps);
+        int Tick(double value)=>(int)Math.Round(Math.Clamp((value-travel.Min)/(travel.Max-travel.Min),0,1)*steps);
         var bar=new TrackBar{Name="jointPosition",AccessibleName=rotate?"Ъгъл":"Отстояние",Width=216,AutoSize=false,Height=32,
             Minimum=0,Maximum=steps,SmallChange=10,LargeChange=500,Value=Tick(travel.Position(c)),
             TickStyle=TickStyle.None,BackColor=right.BackColor};
@@ -37,10 +37,13 @@ partial class Contour {
             var next=travel.At(s.Candidate,value);
             if(next==s.Candidate)return;
             PreviewJoint(next,true);
-            bar.Value=Tick(travel.Position(next));ShowValues();
+            bar.Value=Tick(travel.Position(s.Candidate));ShowValues();
         };
         bar.Scroll+=(_,_)=>s.Move(bar.Value==steps?travel.Max:travel.Min+(travel.Max-travel.Min)*bar.Value/steps);
         right.Controls.Add(bar);
+        var stop=new CheckBox{Text="Спирай при контакт",Font=Ui(14,true),Width=216,Height=27,Checked=s.StopAtContact};
+        stop.CheckedChanged+=(_,_)=>s.StopAtContact=stop.Checked;
+        right.Controls.Add(stop);
         var limits=ActionButton($"Граници   {Num(travel.Min)}{unit} … {Num(travel.Max)}{unit}","",216,()=>{
             var current=s.Candidate;
             var v=Ask("Граници на движение",[$"Минимум ({unit.Trim()})",$"Максимум ({unit.Trim()})",rotate?"Ъгъл (°)":"Отстояние (мм)"],

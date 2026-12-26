@@ -7,6 +7,7 @@ partial class Contour {
         public int Id=id,First;
         public List<(int Owner,JointAnchor Anchor)> Faces=[default];
         public Component Candidate;
+        public bool StopAtContact=true;
         public RenderMesh Camera;
         public Action<double> Move;
         public (int X,double Value)? Drag;
@@ -44,6 +45,7 @@ partial class Contour {
         }
     }
     void BeginJoint(Component edit){
+        body.Contacts=null;
         var session=new JointSession(body,picked){Candidate=edit};
         if(edit==null){
             var select=new PartBody{MeshOnly=true,Center=body.Center,Extent=body.Extent,Edges=body.Edges};
@@ -128,12 +130,19 @@ partial class Contour {
     }
     void PreviewJoint(Component c,bool live=false){
         var s=jointMode;
+        ContactPair? collision;
+        try{collision=LimitMotion(s,ref c);}
+        catch(InvalidOperationException ex){status.Text="    "+ex.Message;return;}
         var next=Parts.ToList();next[s.Id-1]=c;
         if(live)s.Camera??=body;
         else{s.Camera=null;s.Move=null;}
         body=Assemble(new(){Components=next});s.Candidate=c;
         picked=s.Id;over=0;
         if(!live)PanelFields();
+        if(collision is {} hit){
+            body.Contacts=[hit.A,hit.B];
+            status.Text="    Спряно при контакт   ·   "+PairName(hit);
+        }else if(live)status.Text="    Shift + влачене за движение   ·   Enter за прилагане   ·   Esc за отказ";
         view.Invalidate();
     }
     void EndJoint(bool apply){
