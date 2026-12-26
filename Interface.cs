@@ -160,8 +160,11 @@ partial class Contour {
         }
         for(int j=0;j<doc.list.Count;j++){
             int i=j,t=(int)doc.list[i]["t"];
-            var row=Btn(names[t]+" "+(i+1),()=>Choose(0,i),180);
-            row.Chosen=i==sel;row.Quiet=true;row.IconId=t;row.Height=36;row.Margin=new Padding(2,0,2,0);
+            var row=Btn(names[t]+" "+(i+1),()=>{
+                if(!inModel&&AdditiveSelection)ToggleMark(i);else Choose(0,i);
+            },180);
+            help.SetToolTip(row,"Ctrl или Shift + щракване за групов избор.");
+            row.Chosen=Marked(i);row.Quiet=true;row.IconId=t;row.Height=36;row.Margin=new Padding(2,0,2,0);
             right.Controls.Add(LockRow(row,i));
         }
     }

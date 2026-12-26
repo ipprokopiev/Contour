@@ -1,6 +1,5 @@
 using System.Text.Json;
 using System.Globalization;
-using System.Drawing.Drawing2D;
 using Item=System.Collections.Generic.Dictionary<string,double>;
 
 class Sheet : System.Text.Json.Serialization.IJsonOnDeserialized {
@@ -80,11 +79,12 @@ partial class Contour:Form {
     MinimumSize=new Size(960,620);Size=new Size(1320,840);StartPosition=FormStartPosition.CenterScreen;
     BuildEditor();
     labels["thickness"]="Дебелина";labels["bendRadius"]="Вътрешен радиус";labels["kFactor"]="K-фактор";
-    view.Render=()=>{Draw();DrawSnap();};
+    view.Render=()=>{Draw();DrawSnap();if(!inModel)DrawSelection();};
     view.MouseLeave+=(_,_)=>{SetHover(null);SetSnap(null);if(over!=0||cubeHover!=0){over=cubeHover=0;view.Invalidate();}};
     view.MouseWheel+=(_,e)=>ZoomAt(e.Location,e.Delta);
     view.MouseDown+=(_,e)=>{
         if(inModel){ModelDown(e);return;}
+        if(selectionDrag!=null)return;
         if(e.Button==MouseButtons.Middle&&!dragging&&radiusDrag==null){
             view.Focus();panStart=e.Location;panning=true;view.Capture=true;view.Cursor=Cursors.SizeAll;
         }else if(!panning&&e.Button==MouseButtons.Left)PointerDown(e.Location);
@@ -95,6 +95,7 @@ partial class Contour:Form {
     };
     view.MouseUp+=(_,e)=>{
         if(inModel){if(Part!=null)PartMouseUp(e);view.Capture=false;return;}
+        if(e.Button==MouseButtons.Left&&selectionDrag!=null){EndSelection(e.Location);return;}
         if(e.Button==MouseButtons.Left&&radiusDrag!=null){EndRadiusDrag(e.Location);return;}
         if(e.Button==MouseButtons.Middle&&panning){Pan(e.Location);StopPan();view.Capture=false;}
         if(e.Button==MouseButtons.Left&&pendingCorner is { } press){
@@ -106,6 +107,7 @@ partial class Contour:Form {
         }
     };
     view.MouseCaptureChanged+=(_,_)=>{
+        if(!view.Capture&&selectionDrag!=null)StopSelection();
         if(!view.Capture&&pull?.Drag==true){pull.Drag=false;UpdatePull();}
         if(!view.Capture&&modelDrag!=MouseButtons.None){modelDrag=MouseButtons.None;view.Cursor=Cursors.Hand;}
         if(!view.Capture&&radiusDrag!=null)CancelRadiusDrag();
@@ -205,6 +207,13 @@ partial class Contour:Form {
  protected override bool ProcessCmdKey(ref Message m,Keys k){
     if(!editor.Visible&&k==(Keys.Control|Keys.O)){LoadFile();return true;}
     if(editor.Visible){
+        if(selectionDrag!=null){
+            if(k==Keys.Escape)StopSelection();
+            return true;
+        }
+        if(!inModel&&k==(Keys.Control|Keys.A)&&!right.ContainsFocus&&!dragging&&radiusDrag==null){
+            SelectItems(Enumerable.Range(0,doc.list.Count));return true;
+        }
         if(pull!=null){
             if(k==Keys.Escape){ClosePull(false);return true;}
             if(k==Keys.Enter){ClosePull(true);return true;}
@@ -230,10 +239,15 @@ partial class Contour:Form {
     return base.ProcessCmdKey(ref m,k);
  }
  void Delete(){
+    if(Multi){
+        if(group.Any(OwnerLocked)){status.Text=LockedHint;return;}
+        Push();foreach(int i in group.OrderDescending())doc.list.RemoveAt(i);Choose(0);return;
+    }
     if(sel<0||Locked(Selected))return;
     Push();doc.list.RemoveAt(sel);Choose(0);
  }
- void Choose(int t,int index=-1){
+ void Choose(int t,int index=-1,List<int> marks=null){
+    group=marks is {Count:>1}?marks:[];
     if(!CornerMode||t is not (7 or 8)){corners.Clear();cornerText=null;chamferRatio=1;customSweep=null;}
     dimensions.Clear();
     hovered=null;snap=null;
@@ -248,6 +262,10 @@ partial class Contour:Form {
     if(Part!=null&&inModel)status.Text=body.Planes.Count==0?"    Изберете равнина за първата скица.":"    Щракнете върху лице за избор   ·   Влачете за въртене   ·   Среден бутон за преместване";
     if(Part!=null&&!inModel&&t==0&&index<0)status.Text="    Начертайте затворен профил и натиснете „Завърши скицата“.";
     if(SelectingRegions)status.Text="    Изберете области и натиснете „Изтегли“ или „Изрежи“   ·   Esc за редакция";
+    if(!inModel&&t==0&&!OwnerLocked(index)){
+        if(Multi)status.Text="    Зеленото е образецът   ·   Ctrl + щракване за промяна   ·   Esc за изход";
+        else if(index>=0)status.Text="    Ctrl или Shift + щракване за още елементи   ·   Влачете за преместване";
+    }
     view.Focus();PanelFields();view.Invalidate();
  }
  void PanelFields(){
@@ -255,6 +273,7 @@ partial class Contour:Form {
     if(pull!=null)PullInspector();
     else if(SelectingRegions)RegionInspector();
     else if(Part!=null&&inModel)PartInspector();
+    else if(Multi){SelectionPanel();ElementList();}
     else{
         if(Part!=null)SketchActions();
         if(CornerMode)CornerPanel();else ObjectPanel();
@@ -413,7 +432,7 @@ partial class Contour:Form {
  }
  void ZoomAt(Point p,int delta){
     if(inModel){ZoomModel(p,delta);return;}
-    if(dragging||panning||radiusDrag!=null)return;
+    if(dragging||panning||radiusDrag!=null||selectionDrag!=null)return;
     double next=Math.Clamp(zoom*Math.Pow(1.18,delta/120d),.05,200);
     double factor=next/zoom;
     panX+=(p.X-view.Width/2d-panX)*(1-factor);
@@ -449,9 +468,10 @@ partial class Contour:Form {
         }else if(t==6)view.Line(c,pts[0],pts[1]);
         else{view.PathGL(9,active?pale:paper,pts);view.PathGL(2,c,pts,active?3:2);}
     }
-    for(int i=0;i<doc.list.Count;i++)Plot(doc.list[i],doc.list[i]==Selected,i);
+    for(int i=0;i<doc.list.Count;i++)Plot(doc.list[i],Marked(i),i);
     if(preview!=null)Plot(preview,true);
     rx=ry=Rectangle.Empty;
+    if(Multi)return;
     DrawMarkers();
     var target=preview??Selected;
     if(target==null||AwaitingAxis)return;
@@ -487,12 +507,7 @@ partial class Contour:Form {
     if(t is 0 or 7 or 8 && PickCorner(pos,t))return;
     int index=-1;
     if(t==0){
-        using var pen=new Pen(Color.Black,10);
-        index=doc.list.FindLastIndex(o=>{
-            using var path=new GraphicsPath();var pts=Geometry(o);
-            if(pts.Length==2)path.AddLines(pts);else path.AddPolygon(pts);
-            return path.IsVisible(pos)||path.IsOutlineVisible(pos,pen);
-        });
+        index=ItemAt(pos);
     }else{
         if(t==4||Part!=null&&t is 1 or 3 or 5 or 6){
             rectStart=SnapTo(pos)??(down.X,down.Y);
@@ -518,7 +533,7 @@ partial class Contour:Form {
         if(tool==4||Part!=null&&tool is 1 or 3 or 5 or 6)SnapTo(pos);
         bool label=DimensionAt(pos)!=null||rx.Contains(pos)||ry.Contains(pos);
         if(label&&Locked(Selected)){SetHover(null);view.Cursor=Cursors.No;return;}
-        SetHover(!label&&(tool==0||CornerMode)?NearestCorner(pos):null);
+        SetHover(!Multi&&!label&&(tool==0||CornerMode)?NearestCorner(pos):null);
         view.Cursor=tool==7&&hovered is Corner c?RadiusCursor(c):
             hovered!=null||label?Cursors.Hand:tool!=0?Cursors.Cross:Cursors.Default;
         return;
@@ -577,6 +592,6 @@ partial class Contour:Form {
     foreach(int i in new[]{1,2,4,5,6}){Begin(new Point(view.Width/2,view.Height/2),i,true);view.Refresh();if(!view.Ready||!Valid(Selected))throw new Exception("OpenGL test");}
     MoveAxis("x",23.39);MoveAxis("y",22.61);view.Refresh();
     if(!view.Ready||rx.IsEmpty||Math.Abs(Selected["x2"]-53.39)>.001)throw new Exception("Move test");
-    Undo();TestCorners();TestDimensions();TestRadiusDrag();TestFolds();TestSnap();TestLocks();TestMetal();TestPartUI();Close();
+    Undo();TestCorners();TestDimensions();TestRadiusDrag();TestFolds();TestSnap();TestLocks();TestLayout();TestMetal();TestPartUI();Close();
  }
 }

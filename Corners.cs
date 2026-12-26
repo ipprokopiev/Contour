@@ -10,6 +10,7 @@ partial class Contour {
     (Corner Target,Point Pixel)? pendingCorner;
     void PointerDown(Point pixel){
         view.Focus();
+        if(tool==0&&BeginSelection(pixel,AdditiveSelection))return;
         if(tool==7&&DimensionAt(pixel)==null&&NearestCorner(pixel) is Corner target){
             StartRadiusDrag(target,pixel);return;
         }
@@ -20,6 +21,7 @@ partial class Contour {
         Begin(pixel,tool,false);
     }
     void PointerMove(Point pixel){
+        if(selectionDrag!=null){selectionDrag.End=pixel;view.Invalidate();return;}
         if(radiusDrag!=null){MoveRadiusDrag(pixel);return;}
         if(pendingCorner is { } press){
             if(Math.Abs(pixel.X-press.Pixel.X)<4&&Math.Abs(pixel.Y-press.Pixel.Y)<4)return;

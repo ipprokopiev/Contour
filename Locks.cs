@@ -39,7 +39,7 @@ partial class Contour {
             else doc.list[i].Remove("locked");
         }
         corners.RemoveWhere(c=>OwnerLocked(c.Owner));
-        Choose(tool,sel);
+        Choose(tool,sel,group);
         right.AutoScrollPosition=new Point(0,scroll);
         if(!index.HasValue)status.Text=enable?"    Всички текущи елементи са заключени.":"    Всички елементи са отключени.";
     }
