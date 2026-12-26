@@ -109,10 +109,13 @@ partial class Contour {
                 int cube=CubeHit(e.Location);
                 if(cube!=cubeHover){cubeHover=cube;view.Invalidate();}
                 int hit=cube!=0||pull!=null?0:PartHit(e.Location);
+                if(pull!=null)view.Cursor=cube!=0||pull.Label.Contains(e.Location)||PullHit(pull,e.Location)!=null?Cursors.Hand:Cursors.Default;
+                else if(SelectingRegions)view.Cursor=hit!=0||cube!=0?Cursors.Hand:Cursors.Default;
                 if(over!=hit){over=hit;view.Invalidate();}
                 return;
             }
             if(!orbiting&&Dist2(e.Location,partPress)<16)return;
+            if(!orbiting&&StartRegionDrag(e.Location))return;
             orbiting=true;over=0;
         }
         if(modelDrag==MouseButtons.None)return;

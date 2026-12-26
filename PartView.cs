@@ -75,7 +75,7 @@ partial class Contour {
         cubeFaces.Clear();cubeHome=Rectangle.Empty;
         if(body.Planes.Count==0&&pull==null&&!SelectingRegions){view.Grid(0,0);DrawPlanes();return;}
         var shown=pull?.Result??(pullTimer.Enabled?pull?.LastValid:null)??body;
-        if(shown.Faces.Count==0&&!SelectingRegions){
+        if(shown.Faces.Count==0&&!SelectingRegions&&pull==null){
             view.LabelAt("Проверете скицата и дълбочината",view.Width/2,view.Height/2,Color.White,warning);return;
         }
         var camera=SelectingRegions?regionView.Camera:pull?.Camera??shown;
@@ -83,7 +83,7 @@ partial class Contour {
         DrawFloor(camera,r,d,factor);
         if(shown.Faces.Count>0)view.Solid(shown,yaw,elevation,modelZoom,modelPan,picked,SelectingRegions?0:over,camera);
         if(SelectingRegions)DrawRegions();
-        if(pull!=null)DrawPull(pull,camera);
+        if(pull!=null)DrawPull(pull);
         DrawCube(r,d,depth);
         if(reviewing)view.LabelAt($"Преглед до D{Part.Steps[activeStep].Id}  ·  Esc за край",view.Width/2,30,blue,Color.White);
         var o=new PointF(57,view.Height-53);
@@ -127,7 +127,7 @@ partial class Contour {
     }
     void PartMouseUp(MouseEventArgs e){
         if(pull!=null){
-            if(pull.Drag){PullMove(e.Location);pull.Drag=false;view.Cursor=Cursors.Hand;UpdatePull();}
+            if(pull.Drag&&e.Button==MouseButtons.Left){PullMove(e.Location);EndPullDrag();}
             return;
         }
         if(modelDrag!=MouseButtons.Left||e.Button!=MouseButtons.Left||orbiting||Dist2(e.Location,partPress)>16)return;

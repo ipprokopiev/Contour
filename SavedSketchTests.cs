@@ -51,6 +51,25 @@ partial class Contour {
         Click("region3");Click("region5");view.Refresh();
         if(!SelectedKeys.ToHashSet().SetEquals(["2/1.2","2/1.3","3/4.2"])||!cutTool.Enabled||!addTool.Enabled)
             throw new Exception("Pick profiles from two sketches");
+        MouseEventArgs MoveBy(int y)=>new(MouseButtons.Left,1,pt.X,pt.Y+y,0);
+        var camera=regionView.Camera;
+        var scale3=view.Basis(camera,yaw,elevation,modelZoom).Factor;
+        int travel=Math.Max(5,(int)Math.Round(6*scale3*Math.Cos(elevation)));
+        ModelDown(e);ModelMove(MoveBy(-travel));view.Refresh();
+        if(pull is not {Drag:true,Cut:false,Value:>0}||pull.Targets.Count!=3||pull.Camera!=camera||pullTimer.Enabled)
+            throw new Exception("Live multi-profile pull");
+        PartMouseUp(MoveBy(-travel));view.Capture=false;view.Refresh();
+        double area=98*Math.PI+540;
+        CheckVolume(pull.Result,body.Volume+area*pull.Value);
+        // Grab the raised cap and push back through the sketch in the same gesture.
+        ModelDown(MoveBy(-travel));ModelMove(MoveBy(travel));view.Refresh();
+        if(pull is not {Drag:true,Cut:true,Value:>0}||pull.ThroughButton==null||StepCount!=3)
+            throw new Exception("Pull to cut transition");
+        PartMouseUp(MoveBy(travel));view.Capture=false;view.Refresh();
+        CheckVolume(pull.Result,body.Volume-area*pull.Value);
+        ClosePull(false);
+        if(history.Count!=0||SelectedKeys.Length!=3||JsonSerializer.Serialize(doc)!=original)
+            throw new Exception("Cancel direct pull");
         addTool.PerformClick();view.Refresh();
         if(pull?.Result==null||!view.Ready)throw new Exception("Saved extrude preview");
         ClosePull(false);

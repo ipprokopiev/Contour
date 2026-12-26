@@ -3,7 +3,13 @@ using System.Globalization;
 
 partial class Contour {
     sealed class PullPreview(bool cut,double value){
-        public readonly bool Cut=cut;
+        public bool Cut=cut,Automatic;
+        public SketchArea[] Areas;
+        public SketchArea Handle;
+        public readonly Dictionary<int,int> Inward=[];
+        public int SenseFor(SketchArea a)=>Cut?Inward[a.Source?.Id??0]:1;
+        public int Sense=>SenseFor(Handle);
+        public readonly List<(SketchArea Area,PointF[][] Base,PointF[][] Cap)> Targets=[];
         public double Value=value,StartValue;
         public PartBody Result,LastValid;
         public RenderMesh Camera;
@@ -12,8 +18,7 @@ partial class Contour {
         public Label Note;
         public SoftButton Apply,ThroughButton;
         public bool Through,Sync;
-        public Vector3 Anchor,Direction;
-        public int Sense=1;
+        public Vector2 Start;
         public Vector2 Arrow,Axis,DragAxis;
         public Rectangle Label;
         public bool Drag;
@@ -22,7 +27,7 @@ partial class Contour {
     PullPreview pull;
     readonly System.Windows.Forms.Timer pullTimer=new(){Interval=100};
     static string DepthText(double value)=>value.ToString("G15",CultureInfo.InvariantCulture).Replace('.',',');
-    void Extrude(bool cut){
+    void Extrude(bool cut,SketchArea grabbed=null){
         if(CornerMode&&corners.Count>0){if(previewSize==null)return;ApplyCorners();}
         if(!Reusing&&StepCount>0&&doc.list.Count==0){
             status.Text="    Първо начертайте затворен контур върху равнината.";
@@ -30,30 +35,28 @@ partial class Contour {
         }
         var previous=Part.Editing?Part.Steps[StepCount]:null;
         double initial=previous!=null&&previous.Cut==cut?(cut?-previous.Depth:previous.Depth):cut?10:20;
-        var first=SelectingRegions?ChosenAreas().First():null;
-        var plane=first?.Source?.Plane??Part.Draft;
-        double x=doc.w/2,y=doc.h/2;
-        if(first!=null){
-            var anchor=first.Anchor();
-            x=anchor.x;y=anchor.y;
-        }else if(doc.list.Count>0){
-            var o=doc.list[0];
-            x=o["x"];y=o["y"];
-            if(TypeOf(o)==4){x+=o["w"]/2;y+=o["h"]/2;}
-            if(TypeOf(o)==6){x=doc.list.Average(l=>l["x"]);y=doc.list.Average(l=>l["y"]);}
-        }
-        int sense=cut?-CutSense(first?.Source):1;
-        pull=new(cut,initial){Anchor=plane.World(x,y).Float(),Through=cut&&previous?.Through==true,
-            Direction=plane.N.Float()*sense,Sense=sense};
+        RegionView regions;
+        try{regions=regionView??BuildRegions();}
+        catch(InvalidOperationException ex){status.Text="    "+ex.Message;return;}
+        var areas=SelectingRegions?ChosenAreas().ToArray():regions.Areas.ToArray();
+        var first=grabbed??areas[0];
+        var plane=first.Source?.Plane??Part.Draft;
+        pull=new(cut,grabbed==null?initial:0){
+            Areas=areas,Handle=first,Camera=regions.Camera,
+            Automatic=grabbed!=null&&requestedCut==null&&StepCount>0,
+            Through=grabbed==null&&cut&&previous?.Through==true};
+        foreach(var source in areas.Select(a=>a.Source).DistinctBy(s=>s?.Id))
+            pull.Inward[source?.Id??0]=-CutSense(source);
         inModel=true;over=0;requestedCut=cut;position.Text="";
         Choose(0);
-        if(!Reusing){
+        if(regionView==null){
             FitModel();
             var n=plane.N;
             if(Math.Abs(n.Z)<.9)yaw=Math.Atan2(n.X,n.Y)+.62;
             if(n.Z<-.1)elevation=-.62;
         }
-        status.Text="    Влачете стрелката за дълбочина   ·   Enter за прилагане   ·   Esc за връщане";
+        status.Text="    Влачете стрелката или контура   ·   Enter за прилагане   ·   Esc за връщане";
+        if(grabbed!=null){BeginPullDrag(pull,partPress);return;}
         UpdatePull();pull.Field.Focus();pull.Field.SelectAll();
     }
     void PullInspector(){
@@ -70,10 +73,10 @@ partial class Contour {
         p.Field.TextChanged+=(_,_)=>{
             if(p.Sync)return;
             p.Through=false;
-            if(!p.Drag)pullTimer.Stop();
+            pullTimer.Stop();
             p.Result=null;
             p.Note.Text="Преизчисляване…";
-            if(!pullTimer.Enabled){pullTimer.Interval=p.Drag?40:140;pullTimer.Start();}
+            pullTimer.Interval=140;pullTimer.Start();
         };
         right.Controls.Add(ActionButton("Обърни посоката","\uE8AB",216,()=>{
             if(Parse(p.Field.Text,out var value)){
@@ -101,16 +104,17 @@ partial class Contour {
         if(pull is not {} p)return;
         p.Result=null;
         try{
-            if(!Parse(p.Field.Text,out double value)||Math.Abs(value)<.001)
+            bool valid=Parse(p.Field.Text,out double value);
+            p.Value=valid?value:0;
+            if(!valid||Math.Abs(value)<.001)
                 throw new InvalidOperationException("Въведете число с абсолютна стойност поне 0,001 мм.");
-            p.Value=value;
             p.Result=PreviewProfile(p.Cut,p.Cut?-value:value,p.Through);
             if(p.Through){
-                p.Value=p.Sense*p.Result.Resolved[StepCount].Depth;
+                p.Value=p.Sense*PullDepth(p,p.Handle);
                 p.Sync=true;p.Field.Text=DepthText(p.Value);p.Sync=false;
             }
+            if(regionView==null&&p.LastValid==null)p.Camera=p.Result;
             p.LastValid=p.Result;
-            if(!p.Drag||p.Camera==null)p.Camera=p.Result;
             var size=p.Result.Extent;
             p.Note.Text=$"Габарити\n{Num(size.X)} × {Num(size.Y)} × {Num(size.Z)} мм\nОбем   {Num(p.Result.Volume/1000)} см³";
             p.Note.ForeColor=muted;
@@ -124,56 +128,8 @@ partial class Contour {
     void ClosePull(bool apply){
         if(pull is not {} p)return;
         if(apply&&p.Result==null){UpdatePull();if(p.Result==null)return;}
-        pullTimer.Stop();view.Capture=false;pull=null;
+        pullTimer.Stop();pull=null;view.Capture=false;requestedCut=null;
         if(apply){Push();FinishSketch(p.Result);}
         else{inModel=regionView!=null;Choose(0);}
-    }
-    void DrawPull(PullPreview p,RenderMesh camera){
-        p.Label=Rectangle.Empty;p.Axis=Vector2.Zero;
-        if(p.Result==null&&!p.Drag)return;
-        var (r,d,_,factor)=view.Basis(camera,yaw,elevation,modelZoom);
-        Vector2 Project(Vector3 v)=>new(Vector3.Dot(r,v)*factor,Vector3.Dot(d,v)*factor);
-        var center=new Vector2(view.Width*.5f+modelPan.X,view.Height*.5f+modelPan.Y);
-        var start=center+Project(p.Anchor-camera.Center);
-        p.Axis=Project(p.Direction);
-        if(p.Axis.Length()<factor*.03f){
-            p.Axis=Vector2.Zero;
-            p.Label=view.LabelAt(DepthText(p.Value)+" мм",start.X,start.Y,p.Cut?warning:blue,Color.White);
-            return;
-        }
-        var dir=Vector2.Normalize(p.Axis)*Math.Sign(p.Value);
-        var side=new Vector2(-dir.Y,dir.X);
-        var end=start+p.Axis*(float)p.Value;
-        var tip=end+dir*42;
-        if(!p.Drag&&view.Width>60&&view.Height>60){
-            // Keep the handle reachable for long cuts that extend beyond the stock.
-            float length=Vector2.Distance(start,tip);
-            if(dir.X!=0)length=Math.Min(length,((dir.X>0?view.Width-22:22)-start.X)/dir.X);
-            if(dir.Y!=0)length=Math.Min(length,((dir.Y>0?view.Height-22:22)-start.Y)/dir.Y);
-            if(length>0)tip=start+dir*length;
-        }
-        p.Arrow=tip;
-        var color=p.Cut?Color.FromArgb(188,63,18):blue;
-        PointF At(Vector2 v)=>new(v.X,v.Y);
-        view.PathGL(1,Color.White,[At(start),At(tip)],6);
-        view.PathGL(1,color,[At(start),At(tip)],3);
-        view.PathGL(4,color,[At(tip+dir*3),At(tip-dir*16+side*9),At(tip-dir*16-side*9)]);
-        var mark=tip-dir*10+side*67;
-        p.Label=view.LabelAt(DepthText(p.Value)+" мм",mark.X,mark.Y,color,Color.White);
-    }
-    bool PullDown(MouseEventArgs e){
-        if(pull is not {} p||e.Button!=MouseButtons.Left)return false;
-        if(p.Label.Contains(e.Location)){p.Field.Focus();p.Field.SelectAll();return true;}
-        if(p.Axis==Vector2.Zero||Vector2.Distance(p.Arrow,new(e.X,e.Y))>21)return false;
-        p.Press=e.Location;p.StartValue=p.Value;p.DragAxis=p.Axis;p.Drag=true;
-        view.Focus();view.Capture=true;view.Cursor=Cursors.SizeAll;return true;
-    }
-    void PullMove(Point pt){
-        var p=pull;
-        var delta=new Vector2(pt.X-p.Press.X,pt.Y-p.Press.Y);
-        double value=p.StartValue+Vector2.Dot(delta,p.DragAxis)/p.DragAxis.LengthSquared();
-        p.Value=Math.Round(value,2);
-        p.Field.Text=DepthText(p.Value);
-        view.Invalidate();
     }
 }

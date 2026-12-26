@@ -192,6 +192,17 @@ partial class Contour {
         finishTool.PerformClick();view.Refresh();
         if(!SelectingRegions||addTool.Enabled||cutTool.Enabled||regionView.Areas.Count!=2||!view.Ready)
             throw new Exception("Finish sketch for selection");
+        elevation=Math.PI/2;yaw=0;view.Refresh();
+        var origin=Point.Round(RegionPoint(new(20,30)));
+        MouseEventArgs Drag(int y)=>new(MouseButtons.Left,1,origin.X,origin.Y+y,0);
+        ModelDown(Drag(0));ModelMove(Drag(-2));
+        if(pull!=null)throw new Exception("Drag threshold");
+        ModelMove(Drag(-32));view.Refresh();
+        if(pull is not {Drag:true,Cut:false,Value:>0}||pull.Axis.Y>=0||pull.Targets.Count!=1)
+            throw new Exception("Top view direct extrusion");
+        PartMouseUp(Drag(-32));view.Capture=false;view.Refresh();
+        CheckVolume(pull.Result,(3200-25*Math.PI)*pull.Value);
+        ClosePull(false);SetAreas([]);FitModel();view.Refresh();
         void Pick(double x){
             var pt=Point.Round(RegionPoint(new(x,30)));
             var e=new MouseEventArgs(MouseButtons.Left,1,pt.X,pt.Y,0);

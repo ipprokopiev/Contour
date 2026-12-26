@@ -109,7 +109,7 @@ partial class Contour:Form {
     view.MouseCaptureChanged+=(_,_)=>{
         if(!view.Capture&&extension!=null)extension.Dragging=false;
         if(!view.Capture&&selectionDrag!=null)StopSelection();
-        if(!view.Capture&&pull?.Drag==true){pull.Drag=false;UpdatePull();}
+        if(!view.Capture&&pull?.Drag==true)EndPullDrag();
         if(!view.Capture&&modelDrag!=MouseButtons.None){modelDrag=MouseButtons.None;view.Cursor=Cursors.Hand;}
         if(!view.Capture&&radiusDrag!=null)CancelRadiusDrag();
         if(!view.Capture)pendingCorner=null;
@@ -286,7 +286,7 @@ partial class Contour:Form {
     if(inModel){status.Text=ModelHint;view.Cursor=Cursors.Hand;}
     if(Part!=null&&inModel)status.Text=body.Planes.Count==0?"    Изберете равнина за първата скица.":"    Щракнете върху лице за избор   ·   Влачете за въртене   ·   Среден бутон за преместване";
     if(Part!=null&&!inModel&&t==0&&index<0)status.Text="    Начертайте затворен профил и натиснете „Завърши скицата“.";
-    if(SelectingRegions)status.Text="    Изберете области и натиснете „Изтегли“ или „Изрежи“   ·   "+(Reusing?"Esc за изход":"Esc за редакция");
+    if(SelectingRegions)status.Text="    Щракнете за избор   ·   Влачете контура за дълбочина   ·   "+(Reusing?"Esc за изход":"Esc за редакция");
     if(!inModel&&t==0&&!OwnerLocked(index)){
         if(Multi)status.Text="    Зеленото е образецът   ·   Ctrl + щракване за промяна   ·   Esc за изход";
         else if(index>=0)status.Text="    Ctrl или Shift + щракване за още елементи   ·   Влачете за преместване";
