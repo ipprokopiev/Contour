@@ -3,16 +3,9 @@ using System.Drawing.Drawing2D;
 static class WelcomeArt {
     static Color C(int r,int g,int b)=>Color.FromArgb(r,g,b);
     static readonly Color ink=C(25,33,49),blue=C(0,100,219),muted=C(84,98,118);
-    public static void Brand(Graphics g,int x,int y){
-        g.SmoothingMode=SmoothingMode.AntiAlias;
-        Rectangle r=new(x,y,34,34);
-        using var fill=new LinearGradientBrush(r,C(58,163,255),C(0,77,205),60);
-        g.FillRoundedRectangle(fill,r,new Size(10,10));
-        var state=g.Save();g.TranslateTransform(x,y);
-        using var pen=new Pen(Color.White,2.1f){LineJoin=LineJoin.Round,StartCap=LineCap.Round,EndCap=LineCap.Round};
-        g.DrawLines(pen,new Point[]{new(26,11),new(17,6),new(8,11),new(8,23),new(17,28),new(26,23),new(26,17),new(17,12),new(13,14),new(13,20),new(17,22),new(21,20)});
-        g.Restore(state);
-        Text(g,"Contour",x+44,y+2,130,30,21,ink,true);
+    public static void Brand(Graphics g,Icon icon,int x,int y){
+        g.DrawIcon(icon,new Rectangle(x,y+1,32,32));
+        Text(g,"Contour",x+40,y+2,130,30,21,ink,true);
     }
     static void Text(Graphics g,string value,int x,int y,int w,int h,float size,Color color,bool bold=false){
         using var font=new Font(bold?"Segoe UI Semibold":"Segoe UI",size,FontStyle.Regular,GraphicsUnit.Pixel);

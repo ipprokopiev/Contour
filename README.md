@@ -1,4 +1,4 @@
-# Contour
+# <img src="Assets/Contour.svg" width="32" height="32" alt=""> Contour
 
 Приложение за Windows x64 за 2D скици, параметрични 3D детайли и ламарина. Интерфейсът е на български. Използва .NET 10, Windows Forms, OpenGL и Clipper2. В режим „3D детайл“ геометричното ядро е Open CASCADE Technology 8.0.1 чрез [NetOcc](https://www.nuget.org/packages/NetOcc/8.0.1.1).
 

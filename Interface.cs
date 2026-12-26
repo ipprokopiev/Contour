@@ -23,10 +23,10 @@ partial class Contour {
     }
     static Label Caption(string text,int w,int h=28)=>new(){Text=text,Width=w,Height=h,ForeColor=muted,Font=Ui(13,true),TextAlign=ContentAlignment.MiddleLeft};
     static Panel Rule(int width)=>new(){Width=width,Height=1,BackColor=divider,Margin=new Padding(5,9,5,9)};
-    static Panel Header(){
+    Panel Header(){
         var bar=new Surface{Dock=DockStyle.Top,Height=62,BackColor=Color.White};
         bar.Paint+=(_,e)=>{
-            WelcomeArt.Brand(e.Graphics,20,13);
+            WelcomeArt.Brand(e.Graphics,Icon,20,13);
             using var p=new Pen(divider);e.Graphics.DrawLine(p,0,bar.Height-1,bar.Width,bar.Height-1);
         };
         return bar;

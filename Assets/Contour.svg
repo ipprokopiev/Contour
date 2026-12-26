@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="288" height="288" viewBox="0 0 288 288">
+  <title>Contour</title>
+  <defs>
+    <linearGradient id="lining" gradientUnits="userSpaceOnUse" x1="30" y1="110" x2="105" y2="184">
+      <stop stop-color="#920b04"/>
+      <stop offset=".6" stop-color="#bf1706"/>
+      <stop offset="1" stop-color="#900702"/>
+    </linearGradient>
+    <linearGradient id="upperFold" gradientUnits="userSpaceOnUse" x1="164" y1="53" x2="251" y2="87">
+      <stop stop-color="#8f0802"/>
+      <stop offset="1" stop-color="#bb1305"/>
+    </linearGradient>
+    <linearGradient id="lowerFold" gradientUnits="userSpaceOnUse" x1="166" y1="238" x2="252" y2="204">
+      <stop stop-color="#850700"/>
+      <stop offset="1" stop-color="#b61404"/>
+    </linearGradient>
+    <linearGradient id="ribbon" gradientUnits="userSpaceOnUse" x1="94" y1="0" x2="200" y2="288">
+      <stop stop-color="#ff7100"/>
+      <stop offset=".3" stop-color="#ff8900"/>
+      <stop offset=".6" stop-color="#ff6900"/>
+      <stop offset="1" stop-color="#ff4e00"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#upperFold)" d="M142 62 224 89 Q241 95 251 84 C263 71 269 59 262 48 C249 31 208 32 142 62Z"/>
+  <path fill="url(#lowerFold)" d="M148 220 C184 210 210 199 233 199 C264 199 271 216 255 238 C240 254 192 245 148 220Z"/>
+  <path fill="url(#lining)" d="M25 151 Q30 105 109 78 C89 119 89 158 110 203 Q45 188 25 151Z"/>
+  <path fill="url(#ribbon)" d="M25 151 C29 76 101 8 179 8 C215 8 249 25 263 50 C247 31 200 56 160 68 C95 88 47 112 25 151Z"/>
+  <path fill="url(#ribbon)" d="M25 151 C45 165 80 181 105 191 C166 217 201 235 224 241 Q249 247 259 231 C249 255 198 280 156 280 C91 280 21 205 25 151Z"/>
+</svg>
