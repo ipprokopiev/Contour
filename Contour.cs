@@ -27,6 +27,7 @@ partial class Contour:Form {
     if(args is ["--verify-release",var manifest]){
         Release.Parse(File.ReadAllBytes(manifest)).Verify(Environment.ProcessPath);return;
     }
+    if(args is ["--test-ci"]){ReleaseTests();return;}
     bool testing=args.Contains("--test");
     using var instance=testing?null:AcquireInstance();
     if(!testing&&instance==null)return;
@@ -509,6 +510,8 @@ partial class Contour:Form {
     view.Invalidate();
  }
  void Test(){
+    if(updateButton.Right>home.Width-176||updateLabel.Right>updateButton.Left)
+        throw new Exception("Update actions overlap");
     Open();view.Refresh();
     Point anchor=new(view.Width/3,view.Height/3);
     var before=World(anchor);ZoomAt(anchor,120);

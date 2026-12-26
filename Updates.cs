@@ -64,7 +64,7 @@ partial class Contour {
         updateButton=ActionButton("Провери за обновления","\uE72C",220,()=>_=CheckRelease(false),false,false);
         bar.Controls.AddRange([updateLabel,updateButton]);
         void Place(){
-            updateButton.Location=new(load.Left-8,11);
+            updateButton.Location=new(load.Left-updateButton.Width-8,11);
             updateLabel.Bounds=new Rectangle(164,11,Math.Max(1,updateButton.Left-178),40);
         }
         bar.Resize+=(_,_)=>Place();

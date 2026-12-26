@@ -34,8 +34,10 @@ jobs:
           "VERSION=1.0.$height" >> $env:GITHUB_ENV
           dotnet publish Contour.csproj -c Release "-p:Version=1.0.$height" -o dist
           if ($LASTEXITCODE -ne 0) { throw "Publish failed" }
-          $test = Start-Process ./dist/Contour.exe -ArgumentList '--test' -PassThru -WindowStyle Hidden
-          if (!$test.WaitForExit(90000) -or $test.ExitCode -ne 0) { throw "Tests failed" }
+          & ./dist/Contour.exe --test-ci | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw "Release tests failed" }
+          & ./dist/Contour.exe --test | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw "Desktop tests failed" }
       - name: Sign release metadata
         env:
           SIGNING_KEY: ${{ secrets.CONTOUR_SIGNING_KEY }}
