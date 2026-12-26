@@ -241,7 +241,7 @@ partial class Contour {
                 if(Chamfer&&size>0)o["b"+c.Index]=size*chamferRatio;
             }
         }
-        if(JsonSerializer.Serialize(doc)!=before)history.Push(before);
+        if(JsonSerializer.Serialize(doc)!=before){redo.Clear();history.Push(before);}
         if(keepSelection&&size>0){
             hovered=null;PanelFields();view.Invalidate();
         }else Choose(0,owner);

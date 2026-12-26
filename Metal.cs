@@ -8,7 +8,7 @@ partial class Contour{
             [500,300,1.5,2],v=>v.All(x=>x>0),MetalNote);
         if(values==null||!CanReplaceSketch())return;
         doc=new(){w=values[0],h=values[1],metal=new(){Thickness=values[2],Radius=values[3]}};
-        savedSketch=null;documentName="Нова ламарина";history.Clear();Open();Fit();
+        savedSketch=null;documentName="Нова ламарина";history.Clear();redo.Clear();Open();Fit();
     }
     void ConvertToMetal(){
         var values=Ask("От скица към ламарина",["Дебелина (мм)","Вътр. радиус (мм)"],[1.5,2],v=>v.All(x=>x>0),MetalNote);

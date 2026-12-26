@@ -8,6 +8,8 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <PublishSingleFile>true</PublishSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <NetOccModules>FoundationClasses;ModelingData;ModelingAlgorithms</NetOccModules>
     <SelfContained>false</SelfContained>
     <DebugType>none</DebugType>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
@@ -17,5 +19,7 @@
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Clipper2" Version="1.5.4" />
+    <PackageReference Include="NetOcc" Version="8.0.1.1" />
+    <EmbeddedResource Include="Licenses/*.txt" />
   </ItemGroup>
 </Project>

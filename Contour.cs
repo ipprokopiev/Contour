@@ -122,7 +122,7 @@ partial class Contour:Form {
  void Open(){started=true;inModel=false;RestorePart();home.Hide();editor.Show();Choose(0);}
  void New(){
     var v=Ask("Размер на листа",["Ширина (мм)","Височина (мм)"],[500,300],a=>a.All(x=>x>0));
-    if(v==null||!CanReplaceSketch())return;documentName="Нова скица";doc=new(){w=v[0],h=v[1]};savedSketch=null;history.Clear();Open();Fit();
+    if(v==null||!CanReplaceSketch())return;documentName="Нова скица";doc=new(){w=v[0],h=v[1]};savedSketch=null;history.Clear();redo.Clear();Open();Fit();
  }
  static string Num(double v)=>v.ToString("0.##",CultureInfo.InvariantCulture).Replace('.',',');
  static bool Parse(string s,out double v)=>double.TryParse(s.Replace(',','.'),NumberStyles.Float,CultureInfo.InvariantCulture,out v)&&double.IsFinite(v)&&Math.Abs(v)<=1e8;
@@ -163,8 +163,12 @@ partial class Contour:Form {
         if(next.metal!=null&&!next.metal.Valid)throw new JsonException();
         if(next.part is {} part){
             if(next.metal!=null||part.Editing&&(part.Steps.Count==0||part.Draft==null))throw new JsonException();
-            BuildPart(part.Steps);
+            if(part.Editing&&part.EditIndex>=part.Steps.Count)throw new JsonException();
+            part.Steps=BuildPart(part.Steps,part.Parameters).Resolved;
+            part.NextId=Math.Max(part.NextId,part.Steps.Select(s=>s.Id).DefaultIfEmpty().Max()+1);
         }
+    }catch(InvalidOperationException ex){
+        MessageBox.Show(this,ex.Message,"Contour",MessageBoxButtons.OK,MessageBoxIcon.Warning);return;
     }catch(Exception ex) when(ex is IOException or UnauthorizedAccessException){
         MessageBox.Show(this,$"Файлът е преместен, изтрит или недостъпен.\n{path}\n\nИзберете „Отвори файл“, за да го намерите отново.","Contour");
         return;
@@ -174,14 +178,18 @@ partial class Contour:Form {
     if(!CanReplaceSketch())return;
     savedSketch=JsonSerializer.Serialize(next);
     documentName=Path.GetFileNameWithoutExtension(path);
-    doc=next;history.Clear();Open();Fit();RememberFile(path);
+    doc=next;history.Clear();redo.Clear();Open();Fit();RememberFile(path);
  }
  bool Valid(Item o){
     if(!o.ContainsKey("t")||!o.ContainsKey("x")||!o.ContainsKey("y"))return false;
     return o["t"] switch{1=>o["d"]>0,2 or 6=>o.ContainsKey("x2")&&o.ContainsKey("y2")&&(o["t"]==6||o.ContainsKey("a")),3 or 4=>o["w"]>0&&o["h"]>0,5=>o["r"]>0&&o["n"]>=3&&o["n"]<=100&&o["n"]%1==0,_=>false};
  }
- void Push()=>history.Push(JsonSerializer.Serialize(doc));
- void Undo(){if(history.TryPop(out string json)){
+ readonly Stack<string> redo=new();
+ void Push(){redo.Clear();history.Push(JsonSerializer.Serialize(doc));}
+ void Undo()=>Recall(history,redo);
+ void Redo()=>Recall(redo,history);
+ void Recall(Stack<string> source,Stack<string> dest){if(source.TryPop(out string json)){
+    dest.Push(JsonSerializer.Serialize(doc));
     bool wasPart=Part!=null,wasModel=inModel;
     doc=JsonSerializer.Deserialize<Sheet>(json);RestorePart();Choose(0);
     if((wasPart||Part!=null)&&wasModel!=inModel)Fit();
@@ -194,13 +202,14 @@ partial class Contour:Form {
             return true;
         }
         if(k==(Keys.Control|Keys.S)){Save();return true;}
+        if(k==(Keys.Control|Keys.Y)){Redo();return true;}
         if(CornerMode&&k==Keys.Enter){ApplyCorners();return true;}
     if(k==(Keys.Control|Keys.Z)){
         if(ActiveControl is TextBox focused&&focused.CanUndo)return base.ProcessCmdKey(ref m,k);
         Undo();return true;
     }
         if(k==Keys.Home&&!right.ContainsFocus){Fit();return true;}
-        if(k==Keys.Escape){if(Part!=null&&inModel){picked=0;Choose(0);}else if(inModel)SwitchMetalView(false);else Choose(0);return true;}
+        if(k==Keys.Escape){if(Part!=null&&inModel){SelectOperation(-1);}else if(inModel)SwitchMetalView(false);else Choose(0);return true;}
         if(k==Keys.Delete&&sel>=0&&!right.ContainsFocus){Delete();return true;}
     }
     return base.ProcessCmdKey(ref m,k);

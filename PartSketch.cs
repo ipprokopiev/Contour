@@ -7,51 +7,17 @@ partial class Contour {
     PartBody body;
     PathsD reference=[];
     int picked,over;
-    int StepCount=>Part.Steps.Count-(Part.Editing?1:0);
+    int StepCount=>!Part.Editing?Part.Steps.Count:Part.EditIndex>=0?Part.EditIndex:Part.Steps.Count-1;
+    int activeStep=-1;
+    bool reviewing;
     static readonly string[] planeNames=["XY  ·  Отгоре","XZ  ·  Отпред","YZ  ·  Отстрани"];
 
-    PathsD Profile(PartStep s){
-        var saved=(ox,oy,scale);
-        PathsD loops=[];
-        try{
-            ox=oy=0;scale=12;
-            PathD PathOf(Item o)=>new(Geometry(o).Select(p=>new PointD(p.X/scale,p.Y/scale)));
-            foreach(var o in s.Items)if(TypeOf(o) is 1 or 3 or 4 or 5)loops.Add(PathOf(o));
-            if(s.Items.Count==0)loops.Add(PathOf(s.Frame));
-        }finally{(ox,oy,scale)=saved;}
-        var lines=s.Items.Where(o=>TypeOf(o)==6).ToList();
-        bool Near(PointD a,PointD b)=>Math.Abs(a.x-b.x)<.001&&Math.Abs(a.y-b.y)<.001;
-        PointD End(Item line,bool last)=>new(line[last?"x2":"x"],line[last?"y2":"y"]);
-        while(lines.Count>0){
-            var first=lines[0];lines.RemoveAt(0);
-            PathD loop=[End(first,false),End(first,true)];
-            while(!Near(loop[^1],loop[0])){
-                var next=lines.FirstOrDefault(l=>Near(loop[^1],End(l,false))||Near(loop[^1],End(l,true)));
-                if(next==null)throw new InvalidOperationException("Свържете краищата на правите линии в затворен контур.");
-                loop.Add(End(next,Near(loop[^1],End(next,false))));lines.Remove(next);
-            }
-            loop.RemoveAt(loop.Count-1);
-            if(loop.Count<3)throw new InvalidOperationException("Контурът изисква поне три върха.");
-            loops.Add(loop);
-        }
-        return Clipper.Union(loops,new PathsD(),FillRule.EvenOdd,5);
-    }
-    PartBody BuildPart(IEnumerable<PartStep> steps){
-        var result=new PartBody();
-        foreach(var step in steps){
-            if(step.Width<=0||step.Height<=0||step.Items.Any(o=>!Valid(o)||TypeOf(o)==2)||
-               Math.Abs(step.Plane.U.Length()-1)>.000001||Math.Abs(step.Plane.V.Length()-1)>.000001||
-               Math.Abs(step.Plane.U.Dot(step.Plane.V))>.000001)throw new InvalidDataException();
-            result.Apply(step,Profile(step));
-        }
-        if(result.Planes.Count>0)result.Finish();
-        return result;
-    }
     void RestorePart(){
-        picked=over=0;reference=[];body=null;
+        picked=over=0;reference=[];body=null;activeStep=-1;reviewing=false;
         if(Part==null)return;
         inModel=Part.Draft==null;
         body=BuildPart(Part.Steps.Take(StepCount));
+        if(inModel)Adopt(body);
         if(!inModel){
             reference=body.Section(Part.Draft,-1);
             if(reference.Count==0)reference=body.Section(Part.Draft,1);
@@ -60,7 +26,7 @@ partial class Contour {
     void NewPart(){
         if(!CanReplaceSketch())return;
         doc=new(){part=new(),w=200,h=140};documentName="Нов 3D детайл";
-        savedSketch=null;history.Clear();Open();Fit();
+        savedSketch=null;history.Clear();redo.Clear();Open();Fit();
     }
     void ConvertToPart(){
         if(doc.list.Any(o=>TypeOf(o)==2)){
@@ -77,7 +43,7 @@ partial class Contour {
     }
     void BeginSketch(SketchPlane plane,double w,double h,PartStep edit=null){
         Push();
-        Part.Draft=plane;Part.Editing=edit!=null;
+        Part.Draft=plane;Part.Editing=edit!=null;Part.EditIndex=edit==null?-1:Part.Steps.IndexOf(edit);
         doc.w=w;doc.h=h;doc.list=edit?.Items.Select(o=>new Item(o)).ToList()??[];
         doc.extra.Clear();doc.locked=false;
         if(edit!=null)foreach(var (k,v) in edit.Frame)if(k!="w"&&k!="h")doc.extra[k]=JsonSerializer.SerializeToElement(v);
@@ -98,7 +64,7 @@ partial class Contour {
         if(picked<=0||picked>body.Planes.Count)return;
         var plane=FaceFrame(body.Planes[picked-1],out double w,out double h);
         if(w<.001||h<.001)return;
-        BeginSketch(plane,w,h);
+        BeginSketch(plane with{Link=SelectedLink(plane)},w,h);
     }
     static SketchPlane Tilt(SketchPlane plane,double w,double h,double offset,double x,double y){
         var pivot=plane.World(w/2,h/2)+plane.N*offset;
@@ -112,10 +78,19 @@ partial class Contour {
         var args=Ask("Равнина спрямо лице",["Отместване (мм)","Завъртане X (°)","Завъртане Y (°)"],[0,0,0],
             a=>Math.Abs(a[1])<=180&&Math.Abs(a[2])<=180,
             "Положителният отстъп е навън. Равнината се завърта около центъра си първо по X, после по локалната Y.");
-        if(args!=null)BeginSketch(Tilt(plane,w,h,args[0],args[1],args[2]),w,h);
+        if(args!=null){
+            var link=SelectedLink(plane);
+            if(link!=null)link=link with{Offset=args[0],AngleX=args[1],AngleY=args[2]};
+            BeginSketch(Tilt(plane,w,h,args[0],args[1],args[2]) with{Link=link},w,h);
+        }
+    }
+    void Adopt(PartBody next){
+        Part.Steps=next.Resolved;
+        Part.NextId=Math.Max(Part.NextId,Part.Steps.Select(s=>s.Id).DefaultIfEmpty().Max()+1);
     }
     void FinishSketch(PartBody next){
-        Part.Draft=null;Part.Editing=false;
+        Adopt(next);
+        Part.Draft=null;Part.Editing=false;Part.EditIndex=-1;activeStep=-1;reviewing=false;
         doc.list=[];doc.extra.Clear();doc.locked=false;
         body=next;reference=[];picked=over=0;inModel=true;
         rx=ry=Rectangle.Empty;preview=null;position.Text="";
@@ -129,22 +104,42 @@ partial class Contour {
     void Extrude(bool cut){
         view.Focus();
         if(CornerMode&&corners.Count>0){if(previewSize==null)return;ApplyCorners();}
-        var previous=Part.Editing?Part.Steps[^1]:null;
+        var previous=Part.Editing?Part.Steps[StepCount]:null;
         double initial=previous!=null&&previous.Cut==cut?(cut?-previous.Depth:previous.Depth):cut?10:20;
         var depth=Ask(cut?"Изрязване":"Изтегляне",["Дълбочина (мм)"],[initial],v=>Math.Abs(v[0])>=.001,
             (cut?"Положителна стойност реже навътре.":"Положителна стойност добавя навън.")+" За обратна посока въведете отрицателна стойност.");
         if(depth==null)return;
-        try{CommitProfile(cut,cut?-depth[0]:depth[0]);}
+        double value=Num(initial)==Num(depth[0])?initial:depth[0];
+        try{CommitProfile(cut,cut?-value:value);}
         catch(InvalidOperationException ex){MessageBox.Show(this,ex.Message,"Contour",MessageBoxButtons.OK,MessageBoxIcon.Information);}
     }
     void CommitProfile(bool cut,double depth){
         if(doc.list.Count==0&&StepCount>0)
             throw new InvalidOperationException("Начертайте затворена фигура върху равнината.");
-        var step=new PartStep(Part.Draft,doc.w,doc.h,doc.list,depth,cut,doc.Fields());
-        var next=BuildPart(Part.Steps.Take(StepCount).Append(step));
+        var all=Part.Steps.ToList();
+        var step=new PartStep(Part.Draft,doc.w,doc.h,doc.list,depth,cut,doc.Fields()){Id=Part.NextId};
+        if(Part.Editing){
+            var old=all[StepCount];
+            var expressions=new Dictionary<string,string>(old.Expressions);
+            // Explicit sketch edits replace only the expressions they touch.
+            void Changed(string key,double a,double b){if(Math.Abs(a-b)>1e-8)expressions.Remove(key);}
+            Changed("depth",old.Depth,depth);Changed("w",old.Width,doc.w);Changed("h",old.Height,doc.h);
+            foreach(var item in old.Items){
+                if(!item.ContainsKey("uid"))continue;
+                var now=doc.list.FirstOrDefault(o=>o.GetValueOrDefault("uid")==item["uid"]);
+                foreach(var (key,value) in item){
+                    if(now==null||!now.ContainsKey(key))expressions.Remove(ItemKey(item,key));
+                    else Changed(ItemKey(item,key),value,now[key]);
+                }
+            }
+            foreach(var key in old.Frame.Keys.Where(IsCornerKey))Changed(key,old.Frame[key],step.Frame.GetValueOrDefault(key));
+            int uid=(int)old.Items.Select(o=>o.GetValueOrDefault("uid")).DefaultIfEmpty().Max();
+            var items=doc.list.Select(o=>new Item(o)).ToList();
+            foreach(var o in items)if(!o.ContainsKey("uid"))o["uid"]=++uid;
+            all[StepCount]=step with{Id=old.Id,Name=old.Name,Items=items,Expressions=expressions};
+        }else all.Add(step);
+        var next=BuildPart(all);
         Push();
-        if(Part.Editing)Part.Steps.RemoveAt(Part.Steps.Count-1);
-        Part.Steps.Add(step);
         FinishSketch(next);
     }
     void DrawReference(){

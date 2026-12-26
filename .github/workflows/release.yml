@@ -62,4 +62,4 @@ jobs:
           $head = gh api "repos/$env:GITHUB_REPOSITORY/commits/main" --jq .sha
           if ($LASTEXITCODE -ne 0) { throw "Cannot verify main" }
           if ($head -ne $env:GITHUB_SHA) { Write-Host "Superseded by a newer commit"; exit 0 }
-          gh release create "v$env:VERSION" dist/Contour.exe dist/Contour.json --target $env:GITHUB_SHA --title "Contour $env:VERSION" --notes "Windows x64 · .NET 10 Desktop Runtime · Изтеглете Contour.exe в папка с права за запис." --latest
+          gh release create "v$env:VERSION" dist/Contour.exe dist/Contour.json --target $env:GITHUB_SHA --title "Contour $env:VERSION" --notes "Windows x64 · .NET 10 Desktop Runtime · Visual C++ Runtime x64 · Open CASCADE Technology 8.0.1 чрез NetOcc. [Лицензи](https://github.com/ipprokopiev/Contour/tree/$env:GITHUB_SHA/Licenses) · [Примерен детайл](https://github.com/ipprokopiev/Contour/raw/$env:GITHUB_SHA/Examples/Parametric.json)" --latest

@@ -24,7 +24,7 @@ partial class Contour {
         var hole=Make(1,new(50,30));hole["d"]=10;
         var drill=new PartStep(top,width,height,[hole],-30,true,new());
         var drilled=BuildPart([Block(0),drill]);
-        CheckVolume(drilled,120000-20*25*48*Math.Sin(Math.PI/48),.2);
+        CheckVolume(drilled,120000-20*25*Math.PI,.00001);
         var tilted=Tilt(top,width,height,-10,25,15);
         Item recess=new(){{"t",4},{"x",46},{"y",26},{"w",8},{"h",8}};
         CheckVolume(BuildPart([Block(0),new PartStep(tilted,width,height,[recess],-3,true,new())]),120000-192);
@@ -45,7 +45,40 @@ partial class Contour {
         doc=JsonSerializer.Deserialize<Sheet>(File.ReadAllText("Examples/Part.json"));
         var sample=BuildPart(doc.part.Steps);
         if(doc.part.Steps.Count!=5||Math.Abs(sample.Extent.Z-50)>.001||Math.Abs(sample.Volume-372860)>30)
-            throw new Exception("Saved multi-plane part");
+            throw new Exception($"Saved multi-plane part {sample.Volume}, {sample.Extent}");
+        if(sample.Resolved[4].Plane.Link?.Source!=3||sample.Resolved[1].Plane.Link?.Source!=1)throw new Exception("Legacy face migration");
+        var legacy=sample.Resolved.ToList();
+        legacy[0]=legacy[0] with{Depth=30};
+        var rebuilt=BuildPart(legacy);
+        if(Math.Abs(rebuilt.Resolved[4].Plane.Origin.Z-62)>.001||Math.Abs(rebuilt.Extent.Z-62)>.001)
+            throw new Exception("Legacy dependent faces");
+        TestHistory();
+    }
+    void TestHistory(){
+        doc=JsonSerializer.Deserialize<Sheet>(File.ReadAllText("Examples/Parametric.json"));
+        var vars=new Dictionary<string,string>(Part.Parameters){["Дебелина"]="2 * (16 + 4)",["Диаметър"]="12,5"};
+        var steps=Part.Steps.ToList();
+        steps[0]=steps[0] with{Expressions=new(steps[0].Expressions){{"w","200"}}};
+        var b=BuildPart(steps,vars);
+        var holes=b.Resolved[1];
+        if(holes.Depth!=-43||holes.Items[2]["x"]!=184.5||holes.Items.Any(o=>o["d"]!=12.5)||
+           Math.Abs(b.Extent.Z-72)>.001||Math.Abs(b.Resolved[4].Plane.Origin.Z-72)>.001||
+           Math.Abs(b.Resolved[3].Depth+75)>.001||b.Resolved[2].Items[0]["x"]!=57)
+            throw new Exception("Recompute linked parameters");
+        static void Reject(Action run){
+            try{run();}catch(InvalidOperationException){return;}
+            throw new Exception("Invalid change accepted");
+        }
+        Reject(()=>DimensionValues(new(){{"А","Б+1"},{"Б","А/2"}}));
+        Reject(()=>DimensionValues(new(){{"Тест","1/0"}}));
+        Reject(()=>BuildPart(steps.Skip(1),vars));
+        steps[2]=steps[2] with{Suppressed=true};
+        Reject(()=>BuildPart(steps,vars));
+        steps[2]=steps[2] with{Suppressed=false};
+        steps[4]=steps[4] with{Suppressed=true};
+        if(BuildPart(steps,vars).Volume<=b.Volume)throw new Exception("Suppression");
+        var ring=Block(0) with{Items=[new(){{"t",1},{"x",40},{"y",20},{"d",24}},new(){{"t",1},{"x",40},{"y",20},{"d",12}}]};
+        CheckVolume(BuildPart([ring]),Math.PI*(144-36)*20,.0001);
     }
     void TestPartUI(){
         doc=new(){part=new()};history.Clear();Open();Fit();view.Refresh();
@@ -76,5 +109,19 @@ partial class Contour {
         BeginSketch(last.Plane,last.Width,last.Height,last);
         CommitProfile(true,-4);
         if(StepCount!=2||PartHit(mid)==0)throw new Exception("Replace hole with blind pocket");
+        var first=Part.Steps[0];
+        BeginSketch(first.Plane,first.Width,first.Height,first);
+        if(StepCount!=0||Part.EditIndex!=0)throw new Exception("Rollback sketch");
+        CommitProfile(false,40);
+        if(StepCount!=2||Part.Steps[1].Plane.Origin.Z!=40)throw new Exception("Edit base");
+        Undo();Redo();view.Refresh();
+        if(!inModel||Part.Steps.Count!=2||body.Extent.Z!=40)throw new Exception("Replay edit");
+        SelectOperation(0,true);
+        CheckVolume(body,240000);
+        SelectOperation(-1);
+        if(body.Volume>=240000)throw new Exception("Preview restore");
+        string before=JsonSerializer.Serialize(doc);
+        try{ApplyHistory([Part.Steps[1]],Part.Parameters,0);}catch(InvalidOperationException){}
+        if(JsonSerializer.Serialize(doc)!=before)throw new Exception("Rollback failed edit");
     }
 }

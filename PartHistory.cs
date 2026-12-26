@@ -1,0 +1,65 @@
+partial class Contour {
+    // Identify a supporting plane by the feature and profile edge that produced
+    // it. OCC face enumeration order can change as holes split or merge faces.
+    record Support(int Id,string Key,P3 Origin,P3 Normal);
+    static IEnumerable<Support> Supports(PartStep s,List<List<Segment>> paths){
+        var plane=s.Plane;
+        yield return new(s.Id,"end",plane.Origin+plane.N*s.Depth,plane.N);
+        foreach(var edge in paths.SelectMany(p=>p)){
+            if(edge.Arc!=null)continue;
+            var a=plane.World(edge.A);var b=plane.World(edge.B);
+            yield return new(s.Id,edge.Key,a,(b-a).Cross(plane.N).Unit());
+        }
+        if(!s.Cut)yield return new(s.Id,"start",plane.Origin,plane.N);
+    }
+    static bool Matches(Support support,SketchPlane f)=>Math.Abs(support.Normal.Dot(f.N))>1-1e-8&&
+        Math.Abs(f.Distance(support.Origin))<.0001;
+    static FaceLink Locate(IEnumerable<Support> sources,SketchPlane plane){
+        var s=sources.Where(x=>Matches(x,plane)).OrderBy(x=>x.Key=="start").FirstOrDefault();
+        return s==null?null:new(s.Id,s.Key,Math.Sign(s.Normal.Dot(plane.N)));
+    }
+    FaceLink SelectedLink(SketchPlane plane)=>Locate(body.Resolved.Where(s=>!s.Suppressed)
+        .SelectMany(s=>Supports(s,Profiles(s))),plane);
+
+    static PartStep Attach(PartStep s,PartBody result,List<Support> sources){
+        var f=s.Plane;
+        var link=f.Link;
+        if(link==null&&f.Name=="Лице")link=Locate(sources,f);
+        if(link==null)return s;
+        var support=sources.FirstOrDefault(x=>x.Id==link.Source&&x.Key==link.Key);
+        if(support==null)throw new InvalidOperationException($"Липсва опорното лице от операция D{link.Source}.");
+        var candidates=result.Planes.Where(p=>Matches(support,p.Plane)&&p.Plane.N.Dot(support.Normal)*link.Sign>0)
+            .OrderBy(p=>(FaceFrame(p,out _,out _).Origin-f.Origin).Length()).ToArray();
+        if(candidates.Length==0)throw new InvalidOperationException($"Опорното лице от D{link.Source} вече не съществува.");
+        var basis=FaceFrame(candidates[0],out double w,out double h);
+        return s with{Plane=basis with{Link=link},Width=w,Height=h};
+    }
+    PartBody BuildPart(IEnumerable<PartStep> steps,Dictionary<string,string> parameters=null){
+        var result=new PartBody();
+        var sources=new List<Support>();
+        var values=DimensionValues(parameters??Part?.Parameters??[]);
+        int i=0;
+        try{
+            foreach(var input in steps){
+                i++;
+                var s=input.Id==0?input with{Id=i}:input;
+                if(result.Resolved.Any(o=>o.Id==s.Id)||s.Id<1)throw new InvalidDataException();
+                if(s.Suppressed){result.Resolved.Add(s);continue;}
+                s=EvaluateStep(Attach(s,result,sources),values);
+                if(s.Width<=0||s.Height<=0||s.Items.Any(o=>!Valid(o)||TypeOf(o)==2)||
+                   Math.Abs(s.Plane.U.Length()-1)>.000001||Math.Abs(s.Plane.V.Length()-1)>.000001||
+                   Math.Abs(s.Plane.U.Dot(s.Plane.V))>.000001)throw new InvalidOperationException("Невалидни размери на скицата.");
+                var paths=Profiles(s);
+                result.Apply(s,paths);
+                result.Finish();
+                sources.AddRange(Supports(s,paths));
+                result.Resolved.Add(s);
+            }
+            return result;
+        }catch(Exception e){
+            var problem=e is InvalidOperationException?e.Message:"Проверете дали профилът е затворен и без пресичания.";
+            if(e is DllNotFoundException or TypeInitializationException)problem="Проверете инсталацията на Visual C++ Runtime x64.";
+            throw new InvalidOperationException($"Операция {i}. {problem}",e);
+        }finally{result.ReleaseSolid();}
+    }
+}

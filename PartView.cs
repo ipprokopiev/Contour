@@ -20,12 +20,16 @@ partial class Contour {
             var b=Btn(title,()=>{yaw=az;elevation=el;over=0;view.Invalidate();},169);
             b.Quiet=true;b.Height=36;partTools.Controls.Add(b);
         }
+        partTools.Controls.Add(Rule(154));
+        partTools.Controls.Add(ActionButton("Параметри","\uE9D9",169,()=>ParameterDialog(-1),false,false));
+        var info=ActionButton("Open CASCADE","\uE946",169,KernelInfo);
+        info.ForeColor=muted;partTools.Controls.Add(info);
     }
     void PartNote(string text,int h=60)=>right.Controls.Add(new Label{
         Text=text,Width=216,Height=h,ForeColor=muted,Font=Ui(14),Padding=new Padding(3,3,0,0)});
     void PartInspector(){
         right.Controls.Add(Title("3D детайл",220,15));
-        if(body.Planes.Count==0){
+        if(Part.Steps.Count==0){
             PartNote("Изберете равнина от чертежа или от менюто вляво.",62);
             right.Controls.Add(Rule(215));
             PartNote("Начертайте контур и го изтеглете на височина. После изберете лице за следващата скица.",106);
@@ -34,7 +38,8 @@ partial class Contour {
         var e=body.Extent;
         PartNote($"{Num(e.X)} × {Num(e.Y)} × {Num(e.Z)} мм\nОбем   {Num(body.Volume/1000)} см³",52);
         right.Controls.Add(Rule(216));
-        if(picked>0){
+        if(activeStep>=0)OperationActions();
+        else if(picked>0){
             FaceFrame(body.Planes[picked-1],out var w,out var h);
             right.Controls.Add(Caption("Избрано лице",220));
             PartNote($"{Num(w)} × {Num(h)} мм",30);
@@ -42,17 +47,17 @@ partial class Contour {
             right.Controls.Add(ActionButton("Отмести / наклони","\uE809",220,CustomPlane,false,false));
         }else PartNote("Изберете плоско лице за нова скица. Влачете с левия бутон за завъртане.",75);
         right.Controls.Add(Rule(216));
-        right.Controls.Add(Caption($"Операции   ·   {StepCount}",220,32));
-        var last=Part.Steps[^1];
-        right.Controls.Add(ActionButton("Редактирай последната","\uE70F",220,()=>BeginSketch(last.Plane,last.Width,last.Height,last),false,false));
-        for(int i=Part.Steps.Count-1;i>=0;i--){
-            var s=Part.Steps[i];
-            var line=Caption($"{i+1}.  {(s.Cut?"Изрез":"Изтегляне")}   ·   {Num(Math.Abs(s.Depth))} мм",220,34);
-            line.ForeColor=navy;right.Controls.Add(line);
+        right.Controls.Add(Caption($"История   ·   {StepCount}",220,32));
+        for(int j=0;j<Part.Steps.Count;j++){
+            int i=j;var s=Part.Steps[i];
+            var row=ActionButton($"D{s.Id}   {OperationName(s)}",s.Suppressed?"\uE769":s.Cut?"\uE74B":"\uE74A",220,()=>SelectOperation(i));
+            row.Height=52;row.Chosen=i==activeStep;row.Name="step"+i;
+            row.Detail=s.Suppressed?"Потисната":$"{Num(s.Cut?-s.Depth:s.Depth)} мм   ·   "+(s.Plane.Link is {} l?$"върху D{l.Source}":s.Plane.Name);
+            row.Margin=new Padding(1,1,1,1);right.Controls.Add(row);
         }
     }
     void SketchActions(){
-        right.Controls.Add(Caption("Скица   ·   "+Part.Draft.Name,220));
+        right.Controls.Add(Caption((Part.Editing?$"Редакция D{Part.Steps[StepCount].Id}":"Скица")+"   ·   "+Part.Draft.Name,220));
         right.Controls.Add(ActionButton("Изтегли","\uE74A",220,()=>Extrude(false),true));
         if(StepCount>0)right.Controls.Add(ActionButton("Изрежи","\uE74B",220,()=>Extrude(true),false,false));
         right.Controls.Add(ActionButton("Откажи скицата","\uE711",220,CancelSketch));
@@ -80,6 +85,7 @@ partial class Contour {
         view.Grid(0,0);
         if(body.Planes.Count==0){DrawPlanes();return;}
         view.Solid(body,yaw,elevation,modelZoom,modelPan,picked,over);
+        if(reviewing)view.LabelAt($"Преглед до D{Part.Steps[activeStep].Id}  ·  Esc за край",view.Width/2,30,blue,Color.White);
         var (r,d,_,_)=view.Basis(body,yaw,elevation,modelZoom);
         var o=new PointF(57,view.Height-53);
         void Axis(Vector3 axis,string name,Color color){
@@ -100,24 +106,22 @@ partial class Contour {
         }
         var (r,d,depth,scale3)=view.Basis(body,yaw,elevation,modelZoom);
         var origin=body.Center+(r*(pixel.X-view.Width*.5f-modelPan.X)+d*(pixel.Y-view.Height*.5f-modelPan.Y))/scale3;
-        P3 p=new(origin.X,origin.Y,origin.Z),dir=new(depth.X,depth.Y,depth.Z);
-        int best=0;double front=double.NegativeInfinity;
-        for(int i=0;i<body.Planes.Count;i++){
-            var (plane,paths)=body.Planes[i];
-            double denom=plane.N.Dot(dir);
-            if(denom<=1e-7)continue;
-            double t=-plane.Distance(p)/denom;
-            if(t<=front)continue;
-            var hit=plane.Local(p+dir*t);
-            bool inside=false;
-            foreach(var path in paths){
-                var a=path[^1];
-                foreach(var b in path){
-                    if((a.y>hit.y)!=(b.y>hit.y)&&hit.x<(b.x-a.x)*(hit.y-a.y)/(b.y-a.y)+a.x)inside=!inside;
-                    a=b;
-                }
-            }
-            if(inside){front=t;best=i+1;}
+        // The nearest triangle wins, including curved surfaces which occlude
+        // a planar face but cannot themselves be selected as a sketch plane.
+        int best=0;float front=float.NegativeInfinity;
+        foreach(var f in body.Faces){
+            var ab=f.B-f.A;var ac=f.C-f.A;
+            var h=Vector3.Cross(depth,ac);
+            float determinant=Vector3.Dot(ab,h);
+            if(Math.Abs(determinant)<1e-10f)continue;
+            var delta=origin-f.A;
+            float u=Vector3.Dot(delta,h)/determinant;
+            if(u< -1e-5f||u>1.00001f)continue;
+            var q=Vector3.Cross(delta,ab);
+            float v=Vector3.Dot(depth,q)/determinant;
+            if(v< -1e-5f||u+v>1.00001f)continue;
+            float t=Vector3.Dot(ac,q)/determinant;
+            if(t>front){front=t;best=f.BendId;}
         }
         return best;
     }
@@ -126,7 +130,8 @@ partial class Contour {
         int hit=PartHit(e.Location);
         view.Capture=false;
         if(body.Planes.Count==0){if(hit>0)PrincipalSketch(hit-1);return;}
-        picked=hit;over=0;
+        if(reviewing)return;
+        picked=hit;over=0;activeStep=-1;
         PanelFields();view.Invalidate();
     }
 }

@@ -1,0 +1,65 @@
+partial class Contour {
+    static string OperationName(PartStep s)=>string.IsNullOrWhiteSpace(s.Name)?s.Cut?"Изрез":"Изтегляне":s.Name;
+    void SelectOperation(int index,bool previewOnly=false){
+        if(reviewing||previewOnly)body=BuildPart(Part.Steps.Take(previewOnly?index+1:Part.Steps.Count));
+        reviewing=previewOnly;
+        picked=over=0;activeStep=index;
+        Choose(0);
+        if(index>=0)status.Text="    Редактирайте скицата или размерите. Следващите операции ще се преизчислят.    ·    Ctrl+Y за повторение";
+    }
+    void ApplyHistory(List<PartStep> steps,Dictionary<string,string> parameters,int select){
+        var next=BuildPart(steps,parameters);
+        if(steps.Count!=0&&next.Planes.Count==0)throw new InvalidOperationException("Оставете поне една активна операция.");
+        Push();
+        Part.Parameters=parameters;Adopt(next);body=next;
+        reviewing=false;SelectOperation(select);
+    }
+    void ChangeOrder(int direction){
+        int i=activeStep;
+        var all=Part.Steps.ToList();
+        var s=all[i];
+        if(direction==2){
+            if(MessageBox.Show(this,$"Да изтрия ли D{s.Id} · {OperationName(s)}?","Contour",MessageBoxButtons.YesNo,
+                MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
+            all.RemoveAt(i);i=-1;
+        }else if(direction==0)all[i]=s with{Suppressed=!s.Suppressed};
+        else{
+            (all[i],all[i+direction])=(all[i+direction],all[i]);i+=direction;
+        }
+        try{ApplyHistory(all,Part.Parameters,i);}
+        catch(InvalidOperationException e){MessageBox.Show(this,e.Message+"\nМоделът е запазен без промяна.","Contour");}
+    }
+    void OperationActions(){
+        int index=activeStep;
+        var s=Part.Steps[index];
+        right.Controls.Add(Caption($"D{s.Id}   {OperationName(s)}",220));
+        if(!s.Suppressed){
+            right.Controls.Add(ActionButton("Размери и формули","\uE9D9",220,()=>ParameterDialog(index),true));
+            right.Controls.Add(ActionButton("Редактирай скицата","\uE70F",220,()=>BeginSketch(s.Plane,s.Width,s.Height,s),false,false));
+            right.Controls.Add(ActionButton(reviewing?"Целият детайл":"Преглед до тук","\uE890",220,()=>SelectOperation(index,!reviewing)));
+        }
+        var row=new Surface{Width=220,Height=38};
+        void Button(int x,int w,string icon,string label,int action,bool enabled=true){
+            var b=ActionButton("",icon,w,()=>ChangeOrder(action),false,false);
+            b.Bounds=new(x,0,w,36);b.Enabled=enabled;b.AccessibleName=label;help.SetToolTip(b,label);row.Controls.Add(b);
+        }
+        Button(0,51,"\uE74A","Премести нагоре",-1,index>0);
+        Button(54,51,"\uE74B","Премести надолу",1,index<Part.Steps.Count-1);
+        Button(108,51,s.Suppressed?"\uE768":"\uE769",s.Suppressed?"Активирай":"Потисни временно",0);
+        Button(162,51,"\uE74D","Изтрий операцията",2);
+        right.Controls.Add(row);
+    }
+    void KernelInfo(){
+        using var dlg=new Form{Text="Contour · Open CASCADE Technology 8.0.1",ClientSize=new Size(650,480),
+            StartPosition=FormStartPosition.CenterParent,ShowInTaskbar=false};
+        var assembly=typeof(Contour).Assembly;
+        string Read(string key){
+            using var reader=new StreamReader(assembly.GetManifestResourceStream(key));
+            return reader.ReadToEnd();
+        }
+        var text=string.Join("\r\n\r\n",assembly.GetManifestResourceNames().Where(n=>n.Contains(".Licenses.")).Order().Select(Read));
+        dlg.Controls.Add(new TextBox{Dock=DockStyle.Fill,Multiline=true,ReadOnly=true,ScrollBars=ScrollBars.Vertical,
+            Text=text.ReplaceLineEndings(),Font=Ui(14),BackColor=Color.White});
+        dlg.ShowDialog(this);
+    }
+}
