@@ -215,6 +215,7 @@ partial class Contour:Form {
         Undo();return true;
     }
         if(k==Keys.Home&&!right.ContainsFocus){Fit();return true;}
+        if(k==Keys.Escape&&choosingPlane){CancelPlaneChoice();return true;}
         if(k==Keys.Escape){requestedCut=null;if(Part!=null&&inModel){SelectOperation(-1);}else if(inModel)SwitchMetalView(false);else Choose(0);return true;}
         if(k==Keys.Delete&&sel>=0&&!right.ContainsFocus){Delete();return true;}
     }

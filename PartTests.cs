@@ -116,6 +116,22 @@ partial class Contour {
         var click=new MouseEventArgs(MouseButtons.Left,1,mid.X,mid.Y,0);
         ModelDown(click);PartMouseUp(click);
         if(picked==0||body.Planes[picked-1].Plane.N.Z<.99)throw new Exception("Face pick");
+        sketchTool.PerformClick();view.Refresh();
+        if(inModel||Part.Draft?.Link?.Source!=1||Part.Draft.N.Z<.99||sketchTool.Enabled)
+            throw new Exception("Sketch on preselected face");
+        CancelSketch();view.Refresh();
+        sketchTool.PerformClick();view.Refresh();
+        if(!choosingPlane||!sketchTool.Chosen||!inModel||
+           !Enumerable.Range(0,3).All(i=>right.Controls["plane"+i]?.Text==planeNames[i]))
+            throw new Exception("Choose sketch plane");
+        Message escape=new();ProcessCmdKey(ref escape,Keys.Escape);
+        if(choosingPlane||Part.Draft!=null||sketchTool.Chosen)throw new Exception("Cancel plane selection");
+        sketchTool.PerformClick();
+        ModelDown(click);PartMouseUp(click);view.Refresh();
+        if(inModel||choosingPlane||Part.Draft?.Link?.Source!=1||Part.Draft.N.Z<.99)
+            throw new Exception("Sketch before face selection");
+        CancelSketch();view.Refresh();
+        ModelDown(click);PartMouseUp(click);
         StartFeature(true);view.Refresh();
         if(reference.Count!=1||inModel||tools[2].Visible)throw new Exception("Face sketch");
         Choose(1);PointerDown(Point.Round(ScreenPt(doc.w/2,doc.h/2)));view.Capture=false;

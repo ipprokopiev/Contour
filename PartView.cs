@@ -8,16 +8,17 @@ partial class Contour {
         Text=text,Width=216,Height=h,ForeColor=muted,Font=Ui(14),Padding=new Padding(3,3,0,0)});
     void PartInspector(){
         right.Controls.Add(Title("3D детайл",220,15));
-        if(requestedCut is bool cut){
-            right.Controls.Add(Title(cut?"Изрязване":"Изтегляне",220,13));
-            PartNote("Изберете равнина или плоско лице. Начертайте профил и натиснете отново избрания инструмент.",90);
-            right.Controls.Add(ActionButton("Отказ","\uE711",220,()=>{requestedCut=null;Choose(0);}));
-            return;
-        }
-        if(Part.Steps.Count==0){
-            PartNote("Изберете равнина от изгледа или от горната лента.",62);
-            right.Controls.Add(Rule(215));
-            PartNote("Начертайте контур и го изтеглете на височина. После изберете лице за следващата скица.",106);
+        if(choosingPlane||Part.Steps.Count==0){
+            right.Controls.Add(Caption(requestedCut switch{true=>"Изрязване",false=>"Изтегляне",null=>"Нова скица"},220));
+            PartNote(body.Planes.Count==0?"Изберете равнина от изгледа или от списъка.":"Щракнете върху плоско лице на детайла или изберете основна равнина.",78);
+            for(int i=0;i<planeNames.Length;i++){
+                int axis=i;
+                var button=Btn(planeNames[i],()=>PrincipalSketch(axis),216);
+                button.Name="plane"+axis;
+                right.Controls.Add(button);
+            }
+            if(choosingPlane)right.Controls.Add(ActionButton("Отказ","\uE711",216,CancelPlaneChoice));
+            else PartNote("Начертайте контур и го изтеглете на височина.",62);
             return;
         }
         var e=body.Extent;
@@ -28,7 +29,7 @@ partial class Contour {
             FaceFrame(body.Planes[picked-1],out var w,out var h);
             right.Controls.Add(Caption("Избрано лице",220));
             PartNote($"{Num(w)} × {Num(h)} мм",30);
-            right.Controls.Add(ActionButton("Скица върху лице","\uE70F",220,OnFace,true));
+            right.Controls.Add(ActionButton("Нова скица","\uE70F",220,()=>StartSketch(null),true));
             right.Controls.Add(ActionButton("Отмести / наклони","\uE809",220,CustomPlane,false,false));
         }else PartNote("Изберете плоско лице за нова скица. Влачете с левия бутон за завъртане.",75);
         right.Controls.Add(Rule(216));
@@ -128,7 +129,11 @@ partial class Contour {
         if(body.Planes.Count==0){if(hit>0)PrincipalSketch(hit-1);return;}
         if(reviewing)return;
         picked=hit;over=0;activeStep=-1;
-        if(picked>0&&requestedCut!=null){OnFace();return;}
+        if(choosingPlane){
+            if(picked>0)OnFace();
+            else status.Text="    Изберете плоско лице или основна равнина вдясно   ·   Esc за отказ";
+            return;
+        }
         PanelFields();view.Invalidate();
     }
 }

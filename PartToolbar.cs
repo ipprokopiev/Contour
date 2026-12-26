@@ -1,8 +1,8 @@
 partial class Contour {
     readonly FlowLayoutPanel partTools=new SidePanel{
         Dock=DockStyle.Top,Height=56,Padding=new Padding(12,5,0,0),BackColor=Color.White,WrapContents=false};
-    readonly List<SoftButton> planeButtons=[];
-    SoftButton faceTool,addTool,cutTool,parameterTool,isoTool;
+    SoftButton sketchTool,addTool,cutTool,parameterTool,isoTool;
+    bool choosingPlane;
     bool? requestedCut;
 
     void BuildPartTools(){
@@ -15,13 +15,8 @@ partial class Contour {
             help.SetToolTip(button,tip);partTools.Controls.Add(button);
             return button;
         }
-        partTools.Controls.Add(Caption("Скица",58,39));
-        for(int i=0;i<3;i++){
-            int axis=i;
-            var button=Add(planeNames[i][..2],48,()=>PrincipalSketch(axis),"Нова скица   ·   "+planeNames[i]);
-            button.Quiet=false;planeButtons.Add(button);
-        }
-        faceTool=Add("Върху лице",123,OnFace,"Изберете плоско лице за нова скица.","\uE70F");
+        sketchTool=Add("Нова скица",145,()=>StartSketch(null),"Започнете върху избраното лице или изберете равнина.","\uE70F");
+        sketchTool.Quiet=false;
         Separator();
         addTool=Add("Изтегли",122,()=>StartFeature(false),"Добавете материал от скица.");
         addTool.IconId=9;
@@ -37,9 +32,10 @@ partial class Contour {
     void RefreshPartTools(){
         if(Part==null)return;
         bool model=inModel&&!reviewing&&pull==null;
-        foreach(var b in planeButtons)b.Enabled=model;
         parameterTool.Enabled=model;
-        faceTool.Enabled=model&&picked>0;
+        sketchTool.Enabled=model;
+        sketchTool.Chosen=choosingPlane&&requestedCut==null;
+        sketchTool.Invalidate();
         isoTool.Enabled=inModel;
         addTool.Enabled=!reviewing&&pull==null;
         cutTool.Enabled=addTool.Enabled&&StepCount>0;
@@ -48,12 +44,21 @@ partial class Contour {
     }
     void StartFeature(bool cut){
         if(pull!=null||reviewing||cut&&StepCount==0)return;
+        if(inModel){StartSketch(cut);return;}
+        view.Focus();requestedCut=cut;Extrude(cut);
+    }
+    void StartSketch(bool? feature){
+        if(!inModel||Part==null||reviewing||pull!=null)return;
         view.Focus();
-        requestedCut=cut;
-        if(!inModel){Extrude(cut);return;}
+        requestedCut=feature;
         if(picked>0){OnFace();return;}
+        choosingPlane=true;
         activeStep=-1;
         Choose(0);
-        status.Text="    Изберете равнина или плоско лице за скица   ·   Esc за отказ";
+        status.Text=body.Planes.Count==0?"    Изберете равнина за скица   ·   Esc за отказ":
+            "    Щракнете върху плоско лице или изберете равнина вдясно   ·   Esc за отказ";
+    }
+    void CancelPlaneChoice(){
+        choosingPlane=false;requestedCut=null;Choose(0);
     }
 }

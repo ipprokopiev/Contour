@@ -13,7 +13,7 @@ partial class Contour {
     static readonly string[] planeNames=["XY  ·  Отгоре","XZ  ·  Отпред","YZ  ·  Отстрани"];
 
     void RestorePart(){
-        requestedCut=null;cubeHover=0;
+        choosingPlane=false;requestedCut=null;cubeHover=0;
         picked=over=0;reference=[];body=null;activeStep=-1;reviewing=false;
         if(Part==null)return;
         inModel=Part.Draft==null;
