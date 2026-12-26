@@ -111,9 +111,9 @@ partial class Contour {
         BuildPartTools();
         left.BackColor=secondary;
         left.Controls.Add(Caption("  Инструменти",165,32));
-        string[] hints=["Изберете или преместете елемент.","Щракнете за отвор или влачете за диаметър.",
+        string[] hints=["Изберете или преместете елемент.","Щракнете за кръг или влачете от центъра, за да зададете диаметъра.",
             "Влачете от ръба навътре. Първото движение фиксира оста и ръба за измерване.","Влачете за дължина и ширина на прореза.",
-            "Влачете между два ъгъла. Синята точка прихваща връх или център на отвор.","Влачете от центъра. Броят страни се променя вдясно.",
+            "Влачете между два ъгъла. Синята точка прихваща връх или център на кръг.","Влачете от центъра. Броят страни се променя вдясно.",
             "Влачете между началната и крайната точка.","Изберете един или няколко ъгъла за закръгляне.","Изберете един или няколко ъгъла за фаска."];
         for(int j=0;j<names.Length;j++){
             if(j is 1 or 7)left.Controls.Add(Rule(154));
@@ -133,9 +133,8 @@ partial class Contour {
     void RefreshHeader(){
         if(doc.metal==null&&Part==null)inModel=false;
         partTools.Visible=Part!=null&&inModel;left.Visible=Part==null||!inModel;
-        tools[2].Visible=Part==null;tools[1].Text=Part==null?names[1]:"Кръг";
+        tools[2].Visible=Part==null;
         fitButton.Text=Part==null?"Цял лист":inModel?"Детайл":"Рамка";
-        help.SetToolTip(tools[1],Part==null?"Щракнете за отвор или влачете за диаметър.":"Влачете от центъра за диаметър на кръга.");
         flatButton.Visible=modelButton.Visible=doc.metal!=null;
         documentTitle.Visible=doc.metal==null;
         flatButton.Chosen=!inModel;modelButton.Chosen=inModel;
@@ -153,7 +152,7 @@ partial class Contour {
         }
         for(int j=0;j<doc.list.Count;j++){
             int i=j,t=(int)doc.list[i]["t"];
-            var row=Btn((Part!=null&&t==1?"Кръг":names[t])+" "+(i+1),()=>Choose(0,i),180);
+            var row=Btn(names[t]+" "+(i+1),()=>Choose(0,i),180);
             row.Chosen=i==sel;row.Quiet=true;row.IconId=t;row.Height=36;row.Margin=new Padding(2,0,2,0);
             right.Controls.Add(LockRow(row,i));
         }

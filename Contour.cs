@@ -59,7 +59,7 @@ partial class Contour:Form {
  FlowLayoutPanel right=Column(DockStyle.Right,265),left=Column(DockStyle.Left,195);
  Label status=new(){Dock=DockStyle.Bottom,Height=34,TextAlign=ContentAlignment.MiddleLeft};
  static Color navy=Color.FromArgb(30,39,54),blue=Color.FromArgb(0,100,219),pale=Color.FromArgb(227,239,255),paper=Color.FromArgb(241,244,248);
- string[] names=["Избор","Отвор","Сгъвка","Прорез","Правоъгълник","Многоъгълник","Права линия","Закръгляне","Фаска"];
+ string[] names=["Избор","Кръг","Сгъвка","Прорез","Правоъгълник","Многоъгълник","Права линия","Закръгляне","Фаска"];
  Dictionary<string,string> labels=new(){{"w","Ширина"},{"h","Височина"},{"x","X"},{"y","Y"},{"d","Диаметър"},{"r","Радиус"},{"n","Страни"},{"a","Ъгъл °"},{"x2","X₂"},{"y2","Y₂"},{"r0","R горе ляво"},{"r1","R горе дясно"},{"r2","R долу дясно"},{"r3","R долу ляво"}};
  static FlowLayoutPanel Column(DockStyle side,int width)=>new SidePanel(){Dock=side,Width=width,AutoScroll=true,BackColor=Color.White,Padding=new Padding(11,10,7,10),FlowDirection=FlowDirection.TopDown,WrapContents=false};
  static Label Title(string s,int w,int size=11)=>new(){Text=s,Width=w,Height=44,TextAlign=ContentAlignment.MiddleLeft,Font=Ui(size+4,true)};

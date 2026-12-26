@@ -9,7 +9,7 @@ partial class Contour {
         var title=Title(global?"Параметри на детайла":$"Размери и формули   ·   D{old.Id}",560,17);
         title.Location=new(20,7);
         var hint=Caption(global?"Въведете име и стойност, например Ширина = 160. Ползвайте имената във формулите на операциите.":
-            "W и H са размерите на рамката. D1, W1 и H1 сочат към операция D1. Пример за центриране на отвор е W / 2.",562,48);
+            "W и H са размерите на рамката. D1, W1 и H1 сочат към операция D1. Пример за центриране на кръг е W / 2.",562,48);
         hint.Location=new(22,51);
         var grid=new DataGridView{Location=new(22,global?110:147),Size=new(566,global?310:273),
             BackgroundColor=secondary,BorderStyle=BorderStyle.None,GridColor=divider,RowHeadersVisible=global,
@@ -49,7 +49,7 @@ partial class Contour {
             for(int j=0;j<old.Items.Count;j++){
                 int i=j;var item=old.Items[i];int t=TypeOf(item);
                 foreach(var k in item.Keys.Where(k=>labels.ContainsKey(k)||IsCornerKey(k))){
-                    string caption=$"{(t==1?"Кръг":names[t])} {i+1} · {FieldName(item,k)}";
+                    string caption=$"{names[t]} {i+1} · {FieldName(item,k)}";
                     Add(ItemKey(item,k),caption,s=>s.Items[i][k]);
                 }
             }
