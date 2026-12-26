@@ -4,6 +4,8 @@ partial class Contour {
     // These checks do not require a desktop, a GPU or a GitHub connection.
     static void ReleaseTests(){
         using var app=new Contour();
+        if(app.updateButton.Right>app.home.Width-176||app.updateLabel.Right>app.updateButton.Left)
+            throw new Exception("Update actions overlap");
         app.doc=new(){w=300,h=230,metal=new(){Thickness=2,Radius=3,K=.4}};
         foreach(var (along,reverse) in new[]{(true,true),(false,false),(true,false),(false,true)}){
             var fold=app.Make(2,new(0,0));
@@ -15,6 +17,10 @@ partial class Contour {
         var body=app.BuildMetal();
         if(Math.Abs(body.Extent.Z-47.0155)>.001||body.Faces.Count<100)
             throw new Exception("Invalid sheet model");
+        foreach(var path in new[]{"Examples/Box.json","Examples/U-Bracket.json"}){
+            app.doc=JsonSerializer.Deserialize<Sheet>(File.ReadAllText(path));
+            if(app.BuildMetal().FlatArea<=0)throw new Exception("Invalid example file");
+        }
         var fake=new Release("99.0.0",new string('A',64),50000,Convert.ToBase64String(new byte[64]));
         try{Release.Parse(JsonSerializer.SerializeToUtf8Bytes(fake));}
         catch(InvalidDataException){return;}

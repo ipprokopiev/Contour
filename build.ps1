@@ -5,6 +5,8 @@ if ($LASTEXITCODE -ne 0) { throw "Cannot determine version" }
 dotnet publish Contour.csproj -c Release "-p:Version=1.0.$height"
 if ($LASTEXITCODE -ne 0) { throw "Compilation failed" }
 Copy-Item bin/Release/net10.0-windows/win-x64/publish/Contour.exe Contour.next.exe
+& .\Contour.next.exe --test-ci | Out-Null
+if ($LASTEXITCODE -ne 0) { throw "Release test failed" }
 & .\Contour.next.exe --test | Out-Null
 if ($LASTEXITCODE -ne 0) { throw "Startup test failed" }
 $exe = Join-Path $PSScriptRoot 'Contour.exe'
