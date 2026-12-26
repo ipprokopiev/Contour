@@ -105,9 +105,9 @@ partial class Contour:Form {
         if(!view.Capture&&panning)StopPan();
         if(dragging&&!view.Capture){dragging=false;SetSnap(null);PanelFields();view.Invalidate();}
     };
+    bool CanDrop(int t)=>!inModel&&t>0&&tools.TryGetValue(t,out var button)&&button.Visible;
     view.DragOver+=(_,e)=>{
-        if(inModel){e.Effect=DragDropEffects.None;return;}
-        if(e.Data.GetData(typeof(int)) is not int t)return;
+        if(e.Data.GetData(typeof(int)) is not int t||!CanDrop(t)){e.Effect=DragDropEffects.None;return;}
         var pixel=view.PointToClient(new Point(e.X,e.Y));
         if(t is 7 or 8)SetHover(NearestCorner(pixel));
         var p=World(pixel);e.Effect=DragDropEffects.Copy;
@@ -115,7 +115,7 @@ partial class Contour:Form {
         preview=t<7&&Inside(p)?Make(t,p):null;view.Invalidate();
     };
     view.DragLeave+=(_,_)=>{preview=null;SetHover(null);SetSnap(null);view.Invalidate();};
-    view.DragDrop+=(_,e)=>{preview=null;if(e.Data.GetData(typeof(int)) is int t)Begin(view.PointToClient(new Point(e.X,e.Y)),t,true);view.Invalidate();};
+    view.DragDrop+=(_,e)=>{preview=null;if(e.Data.GetData(typeof(int)) is int t&&CanDrop(t))Begin(view.PointToClient(new Point(e.X,e.Y)),t,true);view.Invalidate();};
     ShowHome();
  }
  static void Clear(Control c){while(c.Controls.Count>0)c.Controls[0].Dispose();}
@@ -223,7 +223,7 @@ partial class Contour:Form {
     dimensions.Clear();
     hovered=null;snap=null;
     sel=index;tool=t;dragging=false;view.Cursor=t==0?Cursors.Default:Cursors.Cross;
-    for(int i=0;i<names.Length;i++){tools[i].Chosen=t==i;tools[i].Invalidate();}
+    foreach(var (i,button) in tools){button.Chosen=t==i;button.Invalidate();}
     status.Text=t==7?"    Влачете синята точка за промяна на радиуса    ·    Щракнете за избор на още ъгли":
         CornerMode?"    Щракнете върху размер за редакция    ·    Enter за прилагане    ·    Esc за изход":
         t==0?(index<0?"    Мащабирайте с колелцето. Задръжте го за преместване.":"    Влачете елемента или щракнете върху размер за редакция."):
@@ -548,7 +548,12 @@ partial class Contour:Form {
     panStart=anchor;Pan(new Point(anchor.X+50,anchor.Y-30));
     if(World(panStart)!=before)throw new Exception("Pan");
     ZoomAt(panStart,-120);Fit();view.Refresh();
-    for(int i=1;i<=6;i++){Begin(new Point(view.Width/2,view.Height/2),i,true);view.Refresh();if(!view.Ready||!Valid(Selected))throw new Exception("OpenGL test");}
+    doc=JsonSerializer.Deserialize<Sheet>("""{"w":500,"h":300,"list":[{"t":3,"x":40,"y":50,"w":30,"h":8}]}""");
+    Choose(0);view.Refresh();Begin(Point.Round(ScreenPt(40,50)),0,true);
+    if(sel!=0||!Valid(Selected))throw new Exception("Legacy slot selection");
+    MoveAxis("x",55);view.Refresh();
+    if(Selected["x"]!=55||Selected["w"]!=30)throw new Exception("Legacy slot edit");
+    foreach(int i in new[]{1,2,4,5,6}){Begin(new Point(view.Width/2,view.Height/2),i,true);view.Refresh();if(!view.Ready||!Valid(Selected))throw new Exception("OpenGL test");}
     MoveAxis("x",23.39);MoveAxis("y",22.61);view.Refresh();
     if(!view.Ready||rx.IsEmpty||Math.Abs(Selected["x2"]-53.39)>.001)throw new Exception("Move test");
     Undo();TestCorners();TestDimensions();TestRadiusDrag();TestFolds();TestSnap();TestLocks();TestMetal();TestPartUI();Close();

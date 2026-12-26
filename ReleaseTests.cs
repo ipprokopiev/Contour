@@ -4,6 +4,8 @@ partial class Contour {
     // These checks do not require a desktop, a GPU or a GitHub connection.
     static void ReleaseTests(){
         using var app=new Contour();
+        if(app.tools.ContainsKey(3)||!app.tools.ContainsKey(4))
+            throw new Exception("Unexpected sketch tools");
         if(app.updateButton.Right>app.home.Width-176||app.updateLabel.Right>app.updateButton.Left)
             throw new Exception("Update actions overlap");
         app.doc=new(){w=300,h=230,metal=new(){Thickness=2,Radius=3,K=.4}};

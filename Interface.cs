@@ -10,7 +10,7 @@ partial class Contour {
     static readonly Color muted=Color.FromArgb(86,99,117),divider=Color.FromArgb(222,227,234),
         secondary=Color.FromArgb(247,248,251),warning=Color.FromArgb(184,40,44);
     static Font Ui(float size,bool strong=false)=>new(strong?"Segoe UI Semibold":"Segoe UI",size,FontStyle.Regular,GraphicsUnit.Pixel);
-    readonly SoftButton[] tools=new SoftButton[9];
+    readonly Dictionary<int,SoftButton> tools=new();
     readonly ToolTip help=new(){InitialDelay=450,ReshowDelay=150};
     SoftButton undoButton,fitButton;
     Label zoomValue,position,documentTitle;
@@ -111,17 +111,23 @@ partial class Contour {
         BuildPartTools();
         left.BackColor=secondary;
         left.Controls.Add(Caption("  Инструменти",165,32));
-        string[] hints=["Изберете или преместете елемент.","Щракнете за кръг или влачете от центъра, за да зададете диаметъра.",
-            "Влачете от ръба навътре. Първото движение фиксира оста и ръба за измерване.","Влачете за дължина и ширина на прореза.",
-            "Влачете между два ъгъла. Синята точка прихваща връх или център на кръг.","Влачете от центъра. Броят страни се променя вдясно.",
-            "Влачете между началната и крайната точка.","Изберете един или няколко ъгъла за закръгляне.","Изберете един или няколко ъгъла за фаска."];
-        for(int j=0;j<names.Length;j++){
-            if(j is 1 or 7)left.Controls.Add(Rule(154));
-            int i=j;var b=Btn(names[i],()=>{if(inModel)SwitchMetalView(false);Choose(i);},169);tools[i]=b;
+        void AddTool(int i,string hint){
+            var b=Btn(names[i],()=>{if(inModel)SwitchMetalView(false);Choose(i);},169);tools.Add(i,b);
             b.IconId=i;b.Quiet=true;b.Height=40;b.Margin=new Padding(1,1,1,1);
             b.MouseMove+=(_,e)=>{if(i>0&&e.Button==MouseButtons.Left&&!b.ClientRectangle.Contains(e.Location))b.DoDragDrop(i,DragDropEffects.Copy);};
-            help.SetToolTip(b,hints[i]);left.Controls.Add(b);
+            help.SetToolTip(b,hint);left.Controls.Add(b);
         }
+        AddTool(0,"Изберете или преместете елемент.");
+        left.Controls.Add(Rule(154));
+        AddTool(1,"Щракнете за кръг или влачете от центъра, за да зададете диаметъра.");
+        AddTool(2,"Влачете от ръба навътре. Първото движение фиксира оста и ръба за измерване.");
+        // Type 3 remains reserved for slots in existing documents.
+        AddTool(4,"Влачете между два ъгъла. Синята точка прихваща връх или център на кръг.");
+        AddTool(5,"Влачете от центъра. Броят страни се променя вдясно.");
+        AddTool(6,"Влачете между началната и крайната точка.");
+        left.Controls.Add(Rule(154));
+        AddTool(7,"Изберете един или няколко ъгъла за закръгляне.");
+        AddTool(8,"Изберете един или няколко ъгъла за фаска.");
         view.MouseMove+=(_,e)=>{
             if(inModel||scale<=0)return;
             var p=World(e.Location);
