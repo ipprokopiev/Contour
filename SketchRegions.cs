@@ -3,7 +3,9 @@ using System.Numerics;
 using Item=System.Collections.Generic.Dictionary<string,double>;
 
 partial class Contour {
-    sealed record SketchArea(string Key,PathsD Loops){
+    sealed record SketchArea(string Profile,PathsD Loops,PartStep Source=null){
+        public string Key=>Source==null?Profile:Source.Id+"/"+Profile;
+        public readonly double Size=Math.Abs(Clipper.Area(Loops));
         public readonly List<PathD> Fill=PartBody.Strips(Loops).ToList();
         public PointD Anchor(){
             var strip=Fill.MaxBy(s=>Math.Abs(Clipper.Area(s)));
@@ -13,9 +15,14 @@ partial class Contour {
     sealed class RegionView {
         public readonly List<SketchArea> Areas=[];
         public readonly RenderMesh Camera=new();
+        public string[] SavedSelection;
+        public readonly HashSet<int> Hidden=[];
+        public bool Visible(SketchArea a)=>a.Source==null||!Hidden.Contains(a.Source.Id);
     }
     RegionView regionView;
     bool SelectingRegions=>regionView!=null&&pull==null;
+    bool Reusing=>regionView?.SavedSelection!=null;
+    string[] SelectedKeys=>regionView?.SavedSelection??Part.SelectedRegions;
 
     // Tessellation is only for picking and shading. The solid uses the original wires.
     static PathD OutlineForPicking(List<Segment> loop){
@@ -49,15 +56,19 @@ partial class Contour {
         uid=Math.Max(uid,(int)items.Select(i=>i.GetValueOrDefault("uid")).DefaultIfEmpty().Max());
         foreach(var o in items)if(!o.ContainsKey("uid"))o["uid"]=++uid;
         var step=new PartStep(Part.Draft,doc.w,doc.h,items,1,false,doc.Fields());
-        var result=new RegionView();
+        return BuildRegionView([step],false);
+    }
+    RegionView BuildRegionView(IEnumerable<PartStep> sketches,bool reuse){
+        var result=new RegionView{SavedSelection=reuse?[]:null};
         Vector3 min=new(float.PositiveInfinity),max=new(float.NegativeInfinity);
         void Include(Vector3 point){min=Vector3.Min(min,point);max=Vector3.Max(max,point);}
         if(body.Faces.Count>0){Include(body.Center-body.Extent/2);Include(body.Center+body.Extent/2);}
+        foreach(var step in sketches)
         foreach(var (key,loops) in Partition(Profiles(step))){
-            var area=new SketchArea(key,loops);
+            var area=new SketchArea(key,loops,reuse?step:null);
             if(area.Fill.Count==0)continue;
             result.Areas.Add(area);
-            foreach(var point in loops.SelectMany(path=>path))Include(Part.Draft.World(point).Float());
+            foreach(var point in loops.SelectMany(path=>path))Include(step.Plane.World(point).Float());
         }
         if(result.Areas.Count==0)throw new InvalidOperationException("Не е намерена затворена област.");
         result.Camera.Center=(min+max)/2;result.Camera.Extent=max-min;
@@ -125,58 +136,81 @@ partial class Contour {
     }
     void ToggleArea(int i){
         var key=regionView.Areas[i].Key;
-        var selected=Part.SelectedRegions.ToHashSet();
+        var selected=SelectedKeys.ToHashSet();
         if(!selected.Add(key))selected.Remove(key);
         SetAreas(selected.ToArray());
     }
     void SetAreas(string[] keys){
-        Part.SelectedRegions=keys;
-        redo.Clear();
+        if(Reusing)regionView.SavedSelection=keys;
+        else{Part.SelectedRegions=keys;redo.Clear();}
+        over=0;
         var scroll=-right.AutoScrollPosition.Y;
         PanelFields();right.AutoScrollPosition=new(0,scroll);
         view.Focus();view.Invalidate();
     }
+    void SelectVisibleAreas()=>SetAreas(regionView.Areas.Where(regionView.Visible).Select(a=>a.Key).ToArray());
     void RegionInspector(){
         var regions=regionView.Areas;
-        int count=Part.SelectedRegions.Length;
-        right.Controls.Add(Title("Избор на контури",220,14));
-        PartNote("Щракнете в една или повече области. Повторно щракване отменя избора.",70);
-        right.Controls.Add(ActionButton("Редактирай скицата","\uE70F",220,EditContours,false,false));
+        int count=SelectedKeys.Length;
+        right.Controls.Add(Title(Reusing?"Скици на детайла":"Избор на контури",220,14));
+        if(Reusing){
+            PartNote("Избирайте контури от една или няколко скици. Окото показва или скрива скица.",76);
+            right.Controls.Add(ActionButton("Към детайла","\uE72B",218,HideSketches,false,false));
+        }else{
+            PartNote("Щракнете в една или повече области. Повторно щракване отменя избора.",70);
+            right.Controls.Add(ActionButton("Редактирай скицата","\uE70F",220,EditContours,false,false));
+        }
         right.Controls.Add(Rule(215));
-        right.Controls.Add(Caption($"Избрани   ·   {count} от {regions.Count}",218));
-        bool all=count==regions.Count;
-        right.Controls.Add(ActionButton(all?"Изчисти избора":"Избери всички",all?"\uE711":"\uE73E",215,
-            ()=>SetAreas(all?[]:regions.Select(a=>a.Key).ToArray())));
+        int visible=regions.Count(regionView.Visible);
+        right.Controls.Add(Caption($"Избрани   ·   {count} от {visible}",218));
+        var actions=new Surface{Width=218,Height=36};
+        var all=ActionButton("Всички","\uE73E",104,SelectVisibleAreas);
+        var none=ActionButton("Изчисти","\uE711",106,()=>SetAreas([]));
+        all.Enabled=count<visible;none.Enabled=count>0;
+        none.Left=110;all.Height=none.Height=36;
+        actions.Controls.AddRange([all,none]);right.Controls.Add(actions);
+        int number=0;
         for(int j=0;j<regions.Count;j++){
-            int index=j;var a=regions[j];bool selected=Part.SelectedRegions.Contains(a.Key);
-            var row=ActionButton($"Контур {j+1}",selected?"\uE73E":"\uE739",217,()=>ToggleArea(index));
+            int index=j;var a=regions[j];bool selected=SelectedKeys.Contains(a.Key);
+            if(a.Source!=null&&(j==0||a.Source!=regions[j-1].Source)){
+                SketchHeading(a.Source);
+                number=0;
+            }
+            if(!regionView.Visible(a))continue;
+            var row=ActionButton(a.Source!=null&&a.Source.Items.Count==0?"Цяла рамка":$"Контур {++number}",selected?"\uE73E":"\uE739",217,()=>ToggleArea(index));
             row.Chosen=selected;row.Name="region"+j;
             row.MouseEnter+=(_,_)=>{over=index+1;view.Invalidate();};
             row.MouseLeave+=(_,_)=>{over=0;view.Invalidate();};
             right.Controls.Add(row);
         }
     }
-    PointF RegionPoint(PointD point){
+    PointF RegionPoint(PointD point,PartStep source=null){
         var camera=regionView.Camera;
         var (r,d,_,factor)=view.Basis(camera,yaw,elevation,modelZoom);
-        var delta=(Part.Draft.World(point).Float()-camera.Center)*factor;
+        var delta=((source?.Plane??Part.Draft).World(point).Float()-camera.Center)*factor;
         return new(view.Width*.5f+modelPan.X+Vector3.Dot(delta,r),view.Height*.5f+modelPan.Y+Vector3.Dot(delta,d));
     }
     int RegionHit(Point pt){
+        int hit=0;
+        double smallest=double.PositiveInfinity;
         for(int i=0;i<regionView.Areas.Count;i++){
+            var area=regionView.Areas[i];
+            if(!regionView.Visible(area)||area.Size>smallest)continue;
             using var path=new System.Drawing.Drawing2D.GraphicsPath();
-            foreach(var loop in regionView.Areas[i].Loops)path.AddPolygon(loop.Select(RegionPoint).ToArray());
-            if(path.IsVisible(pt))return i+1;
+            foreach(var loop in area.Loops)path.AddPolygon(loop.Select(p=>RegionPoint(p,area.Source)).ToArray());
+            if(path.IsVisible(pt)){hit=i+1;smallest=area.Size;}
         }
-        return 0;
+        return hit;
     }
     void DrawRegions(){
         for(int i=0;i<regionView.Areas.Count;i++){
             var a=regionView.Areas[i];
-            bool chosen=Part.SelectedRegions.Contains(a.Key),hot=over==i+1;
-            var fill=chosen?Color.FromArgb(hot?185:150,0,105,233):Color.FromArgb(hot?165:90,138,209,255);
-            view.PathGL(7,fill,a.Fill.SelectMany(strip=>strip).Select(RegionPoint));
-            foreach(var loop in a.Loops)view.PathGL(2,hot||chosen?blue:Color.FromArgb(43,94,147),loop.Select(RegionPoint),hot?3:2);
+            if(!regionView.Visible(a))continue;
+            bool chosen=SelectedKeys.Contains(a.Key),hot=over==i+1;
+            var fill=chosen?Color.FromArgb(hot?185:150,0,105,233):Color.FromArgb(hot?148:Reusing?28:90,138,209,255);
+            PointF Project(PointD p)=>RegionPoint(p,a.Source);
+            view.PathGL(7,fill,a.Fill.SelectMany(strip=>strip).Select(Project));
+            foreach(var loop in a.Loops)view.PathGL(2,hot||chosen?blue:Reusing?sideB:Color.FromArgb(43,94,147),loop.Select(Project),hot?3:2);
         }
     }
 }

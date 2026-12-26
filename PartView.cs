@@ -17,6 +17,7 @@ partial class Contour {
                 button.Name="plane"+axis;
                 right.Controls.Add(button);
             }
+            if(Part.Steps.Count>0)right.Controls.Add(ActionButton("От стари скици","\uE7B3",216,()=>ShowSketches(),false,false));
             if(choosingPlane)right.Controls.Add(ActionButton("Отказ","\uE711",216,CancelPlaneChoice));
             else PartNote("Начертайте контур и го изтеглете на височина.",62);
             return;
@@ -31,14 +32,18 @@ partial class Contour {
             PartNote($"{Num(w)} × {Num(h)} мм",30);
             right.Controls.Add(ActionButton("Нова скица","\uE70F",220,()=>StartSketch(null),true));
             right.Controls.Add(ActionButton("Отмести / наклони","\uE809",220,CustomPlane,false,false));
-        }else PartNote("Изберете плоско лице за нова скица. Влачете с левия бутон за завъртане.",75);
+        }else{
+            PartNote("Изберете лице за нова скица или използвайте запазени контури.",61);
+            right.Controls.Add(ActionButton("Покажи скиците","\uE7B3",218,()=>ShowSketches(),false,false));
+        }
         right.Controls.Add(Rule(216));
         right.Controls.Add(Caption($"История   ·   {StepCount}",220,32));
         for(int j=0;j<Part.Steps.Count;j++){
             int i=j;var s=Part.Steps[i];
             var row=ActionButton($"D{s.Id}   {OperationName(s)}",s.Suppressed?"\uE769":s.Cut?"\uE74B":"\uE74A",220,()=>SelectOperation(i));
             row.Height=52;row.Chosen=i==activeStep;row.Name="step"+i;
-            row.Detail=s.Suppressed?"Потисната":(s.Through?"Проходен":$"{Num(s.Cut?-s.Depth:s.Depth)} мм")+"   ·   "+(s.Plane.Link is {} l?$"върху D{l.Source}":s.Plane.Name);
+            row.Detail=s.Suppressed?"Потисната":(s.Through?"Проходен":$"{Num(s.Cut?-s.Depth:s.Depth)} мм")+"   ·   "+
+                (s.SketchSource!=0?$"скица D{s.SketchSource}":s.Plane.Link is {} l?$"върху D{l.Source}":s.Plane.Name);
             row.Margin=new Padding(1,1,1,1);right.Controls.Add(row);
         }
     }

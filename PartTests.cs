@@ -104,6 +104,7 @@ partial class Contour {
     }
     void TestPartUI(){
         TestRegionUI();
+        TestSavedSketchUI();
         doc=new(){part=new()};history.Clear();Open();Fit();view.Refresh();
         if(!view.Ready||planeCards.Count!=3||!partTools.Visible)throw new Exception("Part mode");
         for(int i=0;i<3;i++){

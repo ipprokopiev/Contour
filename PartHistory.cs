@@ -38,14 +38,22 @@ partial class Contour {
         var result=new PartBody();
         var sources=new List<Support>();
         var values=DimensionValues(parameters??Part?.Parameters??[]);
-        int i=0;
+        int i=0,sourceId=0;
         try{
             foreach(var input in steps){
                 i++;
+                sourceId=input.SketchSource;
                 var s=input.Id==0?input with{Id=i}:input;
                 if(result.Resolved.Any(o=>o.Id==s.Id)||s.Id<1)throw new InvalidDataException();
                 if(s.Suppressed){result.Resolved.Add(s);continue;}
-                s=EvaluateStep(Attach(s,result,sources),values);
+                if(s.SketchSource!=0){
+                    var source=result.Resolved.FirstOrDefault(x=>x.Id==s.SketchSource&&!x.Suppressed&&x.SketchSource==0)
+                        ??throw new InvalidOperationException($"Липсва активна скица D{s.SketchSource} преди D{s.Id}.");
+                    // Its support and tilt have already been resolved at the source.
+                    // Reattaching here would move the sketch when the face was cut.
+                    s=EvaluateStep(s with{Plane=source.Plane with{Link=null},Width=source.Width,Height=source.Height,
+                        Frame=source.Frame,Items=source.Items},values) with{Plane=source.Plane};
+                }else s=EvaluateStep(Attach(s,result,sources),values);
                 if(s.Through){
                     if(!s.Cut||s.Depth==0||result.Faces.Count==0)
                         throw new InvalidOperationException("Проходният изрез изисква основа и посока.");
@@ -71,7 +79,8 @@ partial class Contour {
         }catch(Exception e){
             var problem=e is InvalidOperationException?e.Message:"Проверете дали профилът е затворен и без пресичания.";
             if(e is DllNotFoundException or TypeInitializationException)problem="Проверете инсталацията на Visual C++ Runtime x64.";
-            throw new InvalidOperationException($"Операция {i}. {problem}",e);
+            string label=sourceId!=0?$"Скица D{sourceId}":$"Операция {i}";
+            throw new InvalidOperationException($"{label}. {problem}",e);
         }finally{result.ReleaseSolid();}
     }
 }

@@ -38,15 +38,17 @@ partial class Contour {
                 grid.Rows.Add(label,old.Expressions.GetValueOrDefault(key,ExactSize(fn(old))),Num(fn(old)));
             }
             Add("depth",old.Through?"Проходен изрез":"Дълбочина",s=>s.Cut?-s.Depth:s.Depth);
-            if(old.Plane.Link==null){
+            if(old.SketchSource!=0){
+                hint.Text=$"Контурите следват скица D{old.SketchSource}. Променете размерите им в изходната скица.";
+            }else if(old.Plane.Link==null){
                 Add("w","Ширина W",s=>s.Width);Add("h","Височина H",s=>s.Height);
             }else{
                 Add("offset","Отместване на равнина",s=>s.Plane.Link.Offset);
                 Add("angleX","Завъртане X (°)",s=>s.Plane.Link.AngleX);
                 Add("angleY","Завъртане Y (°)",s=>s.Plane.Link.AngleY);
             }
-            foreach(var key in old.Frame.Keys.Where(IsCornerKey))Add(key,FieldName(old.Frame,key),s=>s.Frame[key]);
-            for(int j=0;j<old.Items.Count;j++){
+            if(old.SketchSource==0)foreach(var key in old.Frame.Keys.Where(IsCornerKey))Add(key,FieldName(old.Frame,key),s=>s.Frame[key]);
+            for(int j=0;old.SketchSource==0&&j<old.Items.Count;j++){
                 int i=j;var item=old.Items[i];int t=TypeOf(item);
                 foreach(var k in item.Keys.Where(k=>labels.ContainsKey(k)||IsCornerKey(k))){
                     string caption=$"{names[t]} {i+1} · {FieldName(item,k)}";

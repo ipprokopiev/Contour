@@ -1,7 +1,7 @@
 partial class Contour {
     readonly FlowLayoutPanel partTools=new SidePanel{
         Dock=DockStyle.Top,Height=56,Padding=new Padding(12,5,0,0),BackColor=Color.White,WrapContents=false};
-    SoftButton sketchTool,finishTool,addTool,cutTool,parameterTool,isoTool;
+    SoftButton sketchTool,finishTool,addTool,cutTool,parameterTool,isoTool,sketchesTool;
     bool choosingPlane;
     bool? requestedCut;
 
@@ -17,6 +17,8 @@ partial class Contour {
         }
         sketchTool=Add("Нова скица",145,()=>StartSketch(null),"Започнете върху избраното лице или изберете равнина.","\uE70F");
         sketchTool.Quiet=false;
+        sketchesTool=Add("Скици",105,()=>{if(Reusing)HideSketches();else ShowSketches();},
+            "Покажете запазени скици и изберете контури за нова операция.","\uE7B3");
         finishTool=Add("Завърши скицата",185,CompleteSketch,"Изберете затворени области за 3D операция.","\uE73E");
         finishTool.ForeColor=Color.White;finishTool.BackColor=blue;
         Separator();
@@ -36,12 +38,15 @@ partial class Contour {
         bool model=inModel&&!reviewing&&pull==null&&!SelectingRegions;
         finishTool.Visible=!inModel;
         sketchTool.Visible=inModel;
+        sketchesTool.Visible=inModel&&Part.Draft==null&&Part.Steps.Count>0;
+        sketchesTool.Enabled=model||Reusing&&pull==null;
+        sketchesTool.Chosen=Reusing;sketchesTool.Invalidate();
         parameterTool.Enabled=model;
         sketchTool.Enabled=model;
         sketchTool.Chosen=choosingPlane&&requestedCut==null;
         sketchTool.Invalidate();
         isoTool.Enabled=inModel;
-        addTool.Enabled=!reviewing&&pull==null&&(!SelectingRegions||Part.SelectedRegions.Length>0);
+        addTool.Enabled=!reviewing&&pull==null&&(!SelectingRegions||SelectedKeys.Length>0);
         cutTool.Enabled=addTool.Enabled&&StepCount>0;
         addTool.Chosen=requestedCut==false&&(addTool.Enabled||pull!=null);
         cutTool.Chosen=requestedCut==true&&(cutTool.Enabled||pull!=null);
@@ -50,7 +55,7 @@ partial class Contour {
     void StartFeature(bool cut){
         if(pull!=null||reviewing||cut&&StepCount==0)return;
         if(inModel&&!SelectingRegions){StartSketch(cut);return;}
-        if(SelectingRegions&&Part.SelectedRegions.Length==0)return;
+        if(SelectingRegions&&SelectedKeys.Length==0)return;
         if(!inModel&&(doc.list.Count>1||Part.Editing&&Part.Steps[StepCount].Regions!=null)){
             requestedCut=cut;CompleteSketch();return;
         }

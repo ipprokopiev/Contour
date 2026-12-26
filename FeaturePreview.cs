@@ -12,7 +12,8 @@ partial class Contour {
         public Label Note;
         public SoftButton Apply,ThroughButton;
         public bool Through,Sync;
-        public Vector3 Anchor;
+        public Vector3 Anchor,Direction;
+        public int Sense=1;
         public Vector2 Arrow,Axis,DragAxis;
         public Rectangle Label;
         public bool Drag;
@@ -23,16 +24,17 @@ partial class Contour {
     static string DepthText(double value)=>value.ToString("G15",CultureInfo.InvariantCulture).Replace('.',',');
     void Extrude(bool cut){
         if(CornerMode&&corners.Count>0){if(previewSize==null)return;ApplyCorners();}
-        if(StepCount>0&&doc.list.Count==0){
+        if(!Reusing&&StepCount>0&&doc.list.Count==0){
             status.Text="    Първо начертайте затворен контур върху равнината.";
             RefreshPartTools();return;
         }
         var previous=Part.Editing?Part.Steps[StepCount]:null;
         double initial=previous!=null&&previous.Cut==cut?(cut?-previous.Depth:previous.Depth):cut?10:20;
-        var plane=Part.Draft;
+        var first=SelectingRegions?ChosenAreas().First():null;
+        var plane=first?.Source?.Plane??Part.Draft;
         double x=doc.w/2,y=doc.h/2;
-        if(SelectingRegions){
-            var anchor=regionView.Areas.First(a=>Part.SelectedRegions.Contains(a.Key)).Anchor();
+        if(first!=null){
+            var anchor=first.Anchor();
             x=anchor.x;y=anchor.y;
         }else if(doc.list.Count>0){
             var o=doc.list[0];
@@ -40,20 +42,26 @@ partial class Contour {
             if(TypeOf(o)==4){x+=o["w"]/2;y+=o["h"]/2;}
             if(TypeOf(o)==6){x=doc.list.Average(l=>l["x"]);y=doc.list.Average(l=>l["y"]);}
         }
-        pull=new(cut,initial){Anchor=plane.World(x,y).Float(),Through=cut&&previous?.Through==true};
+        int sense=cut?-CutSense(first?.Source):1;
+        pull=new(cut,initial){Anchor=plane.World(x,y).Float(),Through=cut&&previous?.Through==true,
+            Direction=plane.N.Float()*sense,Sense=sense};
         inModel=true;over=0;requestedCut=cut;position.Text="";
-        Choose(0);FitModel();
-        var n=plane.N;
-        if(Math.Abs(n.Z)<.9)yaw=Math.Atan2(n.X,n.Y)+.62;
-        if(n.Z<-.1)elevation=-.62;
+        Choose(0);
+        if(!Reusing){
+            FitModel();
+            var n=plane.N;
+            if(Math.Abs(n.Z)<.9)yaw=Math.Atan2(n.X,n.Y)+.62;
+            if(n.Z<-.1)elevation=-.62;
+        }
         status.Text="    Влачете стрелката за дълбочина   ·   Enter за прилагане   ·   Esc за връщане";
         UpdatePull();pull.Field.Focus();pull.Field.SelectAll();
     }
     void PullInspector(){
         var p=pull;
         right.Controls.Add(Title(p.Cut?"Изрязване":"Изтегляне",220,16));
-        right.Controls.Add(Caption($"Скица   ·   {Part.Draft.Name}",216));
-        PartNote(Part.SelectedRegions is {} keys?$"Избрани контури   ·   {keys.Length}":doc.list.Count==0?"Цялата рамка":$"Елементи в скицата   ·   {doc.list.Count}",31);
+        right.Controls.Add(Caption(Reusing?$"Скици   ·   {ChosenAreas().Select(a=>a.Source.Id).Distinct().Count()}":$"Скица   ·   {Part.Draft.Name}",216));
+        PartNote(SelectedKeys is {} keys?$"Избрани контури   ·   {keys.Length}":doc.list.Count==0?"Цялата рамка":$"Елементи в скицата   ·   {doc.list.Count}",31);
+        if(Reusing)PartNote("Размерът важи за всички избрани контури.",51);
         right.Controls.Add(Rule(215));
         right.Controls.Add(Caption("Дълбочина (мм)",218));
         p.Field=new TextBox{Text=DepthText(p.Value)};
@@ -82,7 +90,7 @@ partial class Contour {
             },false,false);
             right.Controls.Add(p.ThroughButton);
         }
-        p.Note=Caption("",214,86);p.Note.Font=Ui(14);
+        p.Note=Caption("",214,Reusing?105:86);p.Note.Font=Ui(14);
         right.Controls.Add(p.Note);
         p.Apply=ActionButton("Приложи","\uE73E",216,()=>ClosePull(true),true);
         right.Controls.Add(p.Apply);
@@ -98,7 +106,7 @@ partial class Contour {
             p.Value=value;
             p.Result=PreviewProfile(p.Cut,p.Cut?-value:value,p.Through);
             if(p.Through){
-                p.Value=-p.Result.Resolved[StepCount].Depth;
+                p.Value=p.Sense*p.Result.Resolved[StepCount].Depth;
                 p.Sync=true;p.Field.Text=DepthText(p.Value);p.Sync=false;
             }
             p.LastValid=p.Result;
@@ -127,7 +135,7 @@ partial class Contour {
         Vector2 Project(Vector3 v)=>new(Vector3.Dot(r,v)*factor,Vector3.Dot(d,v)*factor);
         var center=new Vector2(view.Width*.5f+modelPan.X,view.Height*.5f+modelPan.Y);
         var start=center+Project(p.Anchor-camera.Center);
-        p.Axis=Project(Part.Draft.N.Float())*(p.Cut?-1:1);
+        p.Axis=Project(p.Direction);
         if(p.Axis.Length()<factor*.03f){
             p.Axis=Vector2.Zero;
             p.Label=view.LabelAt(DepthText(p.Value)+" мм",start.X,start.Y,p.Cut?warning:blue,Color.White);

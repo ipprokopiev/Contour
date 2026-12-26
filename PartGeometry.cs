@@ -27,6 +27,9 @@ record SketchPlane(string Name,P3 Origin,P3 U,P3 V,FaceLink Link=null){
     }
 }
 record PartStep(SketchPlane Plane,double Width,double Height,List<Item> Items,double Depth,bool Cut,Item Frame){
+    // Reused contours track their original sketch even after history reordering.
+    [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingDefault)]
+    public int SketchSource{get;init;}
     // Null preserves the even-odd behavior of sketches saved before area selection.
     [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)]
     public string[] Regions{get;init;}

@@ -113,6 +113,7 @@ partial class Contour {
         Push();FinishSketch(next);
     }
     PartBody PreviewProfile(bool cut,double depth,bool through=false){
+        if(Reusing)return PreviewSaved(cut,depth,through);
         if(doc.list.Count==0&&StepCount>0)
             throw new InvalidOperationException("Начертайте затворена фигура върху равнината.");
         var all=Part.Steps.ToList();
