@@ -49,6 +49,7 @@ partial class Contour{
                 var convert=ActionButton("Към ламарина","\uE72A",220,ConvertToMetal,false,false);
                 convert.Enabled=!locked;
                 right.Controls.Add(convert);
+                right.Controls.Add(ActionButton("Към 3D детайл","\uE8B0",220,ConvertToPart,false,false));
             }
             return;
         }

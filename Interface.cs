@@ -12,7 +12,7 @@ partial class Contour {
     static Font Ui(float size,bool strong=false)=>new(strong?"Segoe UI Semibold":"Segoe UI",size,FontStyle.Regular,GraphicsUnit.Pixel);
     readonly SoftButton[] tools=new SoftButton[9];
     readonly ToolTip help=new(){InitialDelay=450,ReshowDelay=150};
-    SoftButton undoButton;
+    SoftButton undoButton,fitButton;
     Label zoomValue,position,documentTitle;
     string documentName="Нова скица";
     static SoftButton ActionButton(string text,string symbol,int width,Action run,bool primary=false,bool quiet=true){
@@ -49,8 +49,8 @@ partial class Contour {
         string[] modes=["2D скица","Ламарина","3D детайл","Сглобка"];
         var cards=new SoftButton[4];
         for(int i=0;i<4;i++){
-            var card=Btn(modes[i],i==1?NewMetal:New);card.Card=i;card.Enabled=i<2;
-            card.AccessibleName=i<2?"Нова "+modes[i]:modes[i]+" · Предстои";
+            var card=Btn(modes[i],i==2?NewPart:i==1?NewMetal:New);card.Card=i;card.Enabled=i<3;
+            card.AccessibleName=i==2?"Нов 3D детайл":i<2?"Нова "+modes[i]:modes[i]+" · Предстои";
             cards[i]=card;menu.Controls.Add(card);
         }
         void LayoutMenu(){
@@ -79,7 +79,7 @@ partial class Contour {
         documentTitle=Title(documentName,240);documentTitle.Font=Ui(15,true);documentTitle.AutoEllipsis=true;
         documentTitle.TextAlign=ContentAlignment.MiddleCenter;
         undoButton=ActionButton("Отмени","\uE7A7",107,Undo);
-        var fit=ActionButton("Цял лист","\uE9A6",112,Fit);
+        var fit=fitButton=ActionButton("Цял лист","\uE9A6",112,Fit);
         var save=ActionButton("Запази","\uE74E",119,Save,true);
         help.SetToolTip(fit,"Побери целия лист  ·  Home");help.SetToolTip(save,"Запази файл  ·  Ctrl+S");
         help.SetToolTip(undoButton,"Отмени последното действие  ·  Ctrl+Z");
@@ -107,7 +107,8 @@ partial class Contour {
             b.Dock=DockStyle.Right;b.AccessibleName=sign>0?"Приближи":"Отдалечи";help.SetToolTip(b,b.AccessibleName);return b;
         }
         foot.Controls.AddRange([status,position,ZoomButton(-1),zoomValue,ZoomButton(1)]);
-        editor.Controls.AddRange([view,left,right,foot,bar]);Controls.AddRange([editor,home]);LayoutBar();
+        editor.Controls.AddRange([view,left,partTools,right,foot,bar]);Controls.AddRange([editor,home]);LayoutBar();
+        BuildPartTools();
         left.BackColor=secondary;
         left.Controls.Add(Caption("  Инструменти",165,32));
         string[] hints=["Изберете или преместете елемент.","Щракнете за отвор или влачете за диаметър.",
@@ -130,13 +131,17 @@ partial class Contour {
         FormClosed+=(_,_)=>help.Dispose();
     }
     void RefreshHeader(){
-        if(doc.metal==null)inModel=false;
+        if(doc.metal==null&&Part==null)inModel=false;
+        partTools.Visible=Part!=null&&inModel;left.Visible=Part==null||!inModel;
+        tools[2].Visible=Part==null;tools[1].Text=Part==null?names[1]:"Кръг";
+        fitButton.Text=Part==null?"Цял лист":inModel?"Детайл":"Рамка";
+        help.SetToolTip(tools[1],Part==null?"Щракнете за отвор или влачете за диаметър.":"Влачете от центъра за диаметър на кръга.");
         flatButton.Visible=modelButton.Visible=doc.metal!=null;
         documentTitle.Visible=doc.metal==null;
         flatButton.Chosen=!inModel;modelButton.Chosen=inModel;
         flatButton.Invalidate();modelButton.Invalidate();
         undoButton.Enabled=history.Count>0;
-        documentTitle.Text=documentName;
+        documentTitle.Text=Part==null?documentName:inModel?"3D детайл":"Скица  ·  "+Part.Draft.Name;
         zoomValue.Text=Num((inModel?modelZoom:zoom)*100)+" %";
     }
     void ElementList(){
@@ -148,7 +153,7 @@ partial class Contour {
         }
         for(int j=0;j<doc.list.Count;j++){
             int i=j,t=(int)doc.list[i]["t"];
-            var row=Btn(names[t]+" "+(i+1),()=>Choose(0,i),180);
+            var row=Btn((Part!=null&&t==1?"Кръг":names[t])+" "+(i+1),()=>Choose(0,i),180);
             row.Chosen=i==sel;row.Quiet=true;row.IconId=t;row.Height=36;row.Margin=new Padding(2,0,2,0);
             right.Controls.Add(LockRow(row,i));
         }

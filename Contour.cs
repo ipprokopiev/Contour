@@ -5,6 +5,8 @@ using Item=System.Collections.Generic.Dictionary<string,double>;
 
 class Sheet {
  [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+ public PartState part{get;set;}
+ [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
  public MetalSettings metal{get;set;}
  public double w{get;set;}=500;
  public double h{get;set;}=300;
@@ -72,7 +74,7 @@ partial class Contour:Form {
     BuildEditor();
     labels["thickness"]="Дебелина";labels["bendRadius"]="Вътр. радиус";labels["kFactor"]="K-фактор";
     view.Render=()=>{Draw();DrawSnap();};
-    view.MouseLeave+=(_,_)=>{SetHover(null);SetSnap(null);};
+    view.MouseLeave+=(_,_)=>{SetHover(null);SetSnap(null);if(over!=0){over=0;view.Invalidate();}};
     view.MouseWheel+=(_,e)=>ZoomAt(e.Location,e.Delta);
     view.MouseDown+=(_,e)=>{
         if(inModel){ModelDown(e);return;}
@@ -85,14 +87,14 @@ partial class Contour:Form {
         if(panning)Pan(e.Location);else PointerMove(e.Location);
     };
     view.MouseUp+=(_,e)=>{
-        if(inModel){view.Capture=false;return;}
+        if(inModel){if(Part!=null)PartMouseUp(e);view.Capture=false;return;}
         if(e.Button==MouseButtons.Left&&radiusDrag!=null){EndRadiusDrag(e.Location);return;}
         if(e.Button==MouseButtons.Middle&&panning){Pan(e.Location);StopPan();view.Capture=false;}
         if(e.Button==MouseButtons.Left&&pendingCorner is { } press){
             pendingCorner=null;view.Capture=false;Begin(press.Pixel,0,false);
         }
         if(e.Button==MouseButtons.Left&&dragging){
-            if(drawTool is 2 or 4)Motion(e.Location);
+            if(drawTool is 2 or 4||Part!=null&&drawTool==6)Motion(e.Location);
             dragging=false;SetSnap(null);view.Capture=false;PanelFields();view.Invalidate();
         }
     };
@@ -117,7 +119,7 @@ partial class Contour:Form {
     ShowHome();
  }
  static void Clear(Control c){while(c.Controls.Count>0)c.Controls[0].Dispose();}
- void Open(){started=true;inModel=false;home.Hide();editor.Show();Choose(0);}
+ void Open(){started=true;inModel=false;RestorePart();home.Hide();editor.Show();Choose(0);}
  void New(){
     var v=Ask("Размер на листа",["Ширина (мм)","Височина (мм)"],[500,300],a=>a.All(x=>x>0));
     if(v==null||!CanReplaceSketch())return;documentName="Нова скица";doc=new(){w=v[0],h=v[1]};savedSketch=null;history.Clear();Open();Fit();
@@ -159,6 +161,10 @@ partial class Contour:Form {
         if(next.w<=0||next.h<=0||next.list.Any(o=>!Valid(o)))throw new JsonException();
         next.Fields();
         if(next.metal!=null&&!next.metal.Valid)throw new JsonException();
+        if(next.part is {} part){
+            if(next.metal!=null||part.Editing&&(part.Steps.Count==0||part.Draft==null))throw new JsonException();
+            BuildPart(part.Steps);
+        }
     }catch(Exception ex) when(ex is IOException or UnauthorizedAccessException){
         MessageBox.Show(this,$"Файлът е преместен, изтрит или недостъпен.\n{path}\n\nИзберете „Отвори файл“, за да го намерите отново.","Contour");
         return;
@@ -175,7 +181,11 @@ partial class Contour:Form {
     return o["t"] switch{1=>o["d"]>0,2 or 6=>o.ContainsKey("x2")&&o.ContainsKey("y2")&&(o["t"]==6||o.ContainsKey("a")),3 or 4=>o["w"]>0&&o["h"]>0,5=>o["r"]>0&&o["n"]>=3&&o["n"]<=100&&o["n"]%1==0,_=>false};
  }
  void Push()=>history.Push(JsonSerializer.Serialize(doc));
- void Undo(){if(history.TryPop(out string json)){doc=JsonSerializer.Deserialize<Sheet>(json);Choose(0);}}
+ void Undo(){if(history.TryPop(out string json)){
+    bool wasPart=Part!=null,wasModel=inModel;
+    doc=JsonSerializer.Deserialize<Sheet>(json);RestorePart();Choose(0);
+    if((wasPart||Part!=null)&&wasModel!=inModel)Fit();
+ }}
  protected override bool ProcessCmdKey(ref Message m,Keys k){
     if(!editor.Visible&&k==(Keys.Control|Keys.O)){LoadFile();return true;}
     if(editor.Visible){
@@ -190,7 +200,7 @@ partial class Contour:Form {
         Undo();return true;
     }
         if(k==Keys.Home&&!right.ContainsFocus){Fit();return true;}
-        if(k==Keys.Escape){if(inModel)SwitchMetalView(false);else Choose(0);return true;}
+        if(k==Keys.Escape){if(Part!=null&&inModel){picked=0;Choose(0);}else if(inModel)SwitchMetalView(false);else Choose(0);return true;}
         if(k==Keys.Delete&&sel>=0&&!right.ContainsFocus){Delete();return true;}
     }
     return base.ProcessCmdKey(ref m,k);
@@ -211,18 +221,25 @@ partial class Contour:Form {
         "    "+help.GetToolTip(tools[t])+"    ·    Esc за отказ";
     if(t==0&&OwnerLocked(index))status.Text=LockedHint;
     if(inModel){status.Text=ModelHint;view.Cursor=Cursors.Hand;}
+    if(Part!=null&&inModel)status.Text=body.Planes.Count==0?"    Изберете равнина за първата скица.":"    Щракнете върху лице за избор   ·   Влачете за въртене   ·   Среден бутон за преместване";
+    if(Part!=null&&!inModel&&t==0&&index<0)status.Text="    Начертайте затворен профил и изберете „Изтегли“ или „Изрежи“.";
     view.Focus();PanelFields();view.Invalidate();
  }
  void PanelFields(){
     RefreshHeader();right.SuspendLayout();Clear(right);right.AutoScrollPosition=Point.Empty;
-    if(CornerMode)CornerPanel();else ObjectPanel();
-    ElementList();
+    if(Part!=null&&inModel)PartInspector();
+    else{
+        if(Part!=null)SketchActions();
+        if(CornerMode)CornerPanel();else ObjectPanel();
+        ElementList();
+    }
     right.ResumeLayout();
  }
  void ObjectPanel(){
     var o=Selected??doc.Fields();
     Dictionary<string,TextBox> cornerInputs=[];
     string title=sel<0?(doc.metal==null?"Лист":"Ламарина"):names[(int)o["t"]]+" "+(sel+1);
+    if(Part!=null&&sel<0)title="Рамка";
     if(FullFold(o))title=AlongX(o)?"Сгъвка по X":"Сгъвка по Y";
     bool locked=OwnerLocked(sel);
     right.Controls.Add(LockRow(Title(title+"  ·  мм",180,title.Length>13?11:14),sel));
@@ -273,14 +290,14 @@ partial class Contour:Form {
         row.Controls.AddRange([label,frame]);right.Controls.Add(row);
     }
     right.Controls.Add(error);
-    MetalControls(o,locked);
+    if(Part==null)MetalControls(o,locked);
     if(sel>=0){
         if(locked)right.Controls.Add(ActionButton("Отключи елемента","\uE785",220,()=>ToggleLock(sel)));
         else{
             var del=ActionButton("Изтрий елемента","\uE74D",220,Delete);del.ForeColor=warning;
             right.Controls.Add(del);
         }
-        right.Controls.Add(Btn($"Лист   {Num(doc.w)} × {Num(doc.h)} мм",()=>Choose(0),220,true));
+        right.Controls.Add(Btn((Part==null?"Лист":"Рамка")+$"   {Num(doc.w)} × {Num(doc.h)} мм",()=>Choose(0),220,true));
     }
  }
  bool SetValue(Item o,string k,double v){
@@ -378,12 +395,13 @@ partial class Contour:Form {
  }
  void StopPan(){panning=false;view.Cursor=tool==0?Cursors.Default:Cursors.Cross;}
  void Draw(){
-    if(inModel){DrawMetal();return;}
+    if(inModel){if(Part!=null)DrawPart();else DrawMetal();return;}
     Camera();
     view.Grid(ox,oy);
     var box=FlatBox();
     var sheet=FlatSheet(box);
     view.PathGL(2,navy,sheet);
+    DrawReference();
     sheetWidthLabel=view.LabelAt(Num(doc.w)+" мм",(float)(ox+doc.w*scale/2),(float)oy-22,paper,navy);
     sheetHeightLabel=view.LabelAt(Num(doc.h)+" мм",(float)ox-38,(float)(oy+doc.h*scale/2),paper,navy);
     void Plot(Item o,bool active,int owner=-2){
@@ -446,7 +464,7 @@ partial class Contour:Form {
             return path.IsVisible(pos)||path.IsOutlineVisible(pos,pen);
         });
     }else{
-        if(t==4){
+        if(t==4||Part!=null&&t is 1 or 3 or 5 or 6){
             rectStart=SnapTo(pos)??(down.X,down.Y);
             down=new((float)rectStart.X,(float)rectStart.Y);
         }
@@ -457,7 +475,7 @@ partial class Contour:Form {
             foldPress=pos;
         }else if(!Inside(down)&&!(t==4&&snap.HasValue))return;
         Push();index=doc.list.Count;doc.list.Add(Make(t,down));
-        if(t==4){doc.list[index]["x"]=rectStart.X;doc.list[index]["y"]=rectStart.Y;}
+        if(t==4||Part!=null&&t is 1 or 3 or 5 or 6){doc.list[index]["x"]=rectStart.X;doc.list[index]["y"]=rectStart.Y;}
     }
     Choose(0,index);
     if(index>=0&&!drop&&!Locked(Selected)){original=new(Selected);drawTool=t;moved=false;dragging=true;view.Capture=true;}
@@ -467,7 +485,7 @@ partial class Contour:Form {
  void Motion(Point pos){
     var p=World(pos);
     if(!dragging){
-        if(tool==4)SnapTo(pos);
+        if(tool==4||Part!=null&&tool is 1 or 3 or 5 or 6)SnapTo(pos);
         bool label=DimensionAt(pos)!=null||rx.Contains(pos)||ry.Contains(pos);
         if(label&&Locked(Selected)){SetHover(null);view.Cursor=Cursors.No;return;}
         SetHover(!label&&(tool==0||CornerMode)?NearestCorner(pos):null);
@@ -497,7 +515,9 @@ partial class Contour:Form {
             if(first)PanelFields();
             else foldPosition.Text=Num(FoldOffset(o));
             break;
-        case 6:o["x"]=down.X;o["x2"]=p.X;o["y2"]=p.Y;break;
+        case 6:
+            var lineEnd=Part!=null?SnapTo(pos)??(p.X,p.Y):(X:(double)p.X,Y:(double)p.Y);
+            o["x2"]=lineEnd.X;o["y2"]=lineEnd.Y;break;
         case 4:
             var end=SnapTo(pos)??(p.X,p.Y);
             o["x"]=Math.Min(end.X,rectStart.X);o["y"]=Math.Min(end.Y,rectStart.Y);
@@ -522,6 +542,6 @@ partial class Contour:Form {
     for(int i=1;i<=6;i++){Begin(new Point(view.Width/2,view.Height/2),i,true);view.Refresh();if(!view.Ready||!Valid(Selected))throw new Exception("OpenGL test");}
     MoveAxis("x",23.39);MoveAxis("y",22.61);view.Refresh();
     if(!view.Ready||rx.IsEmpty||Math.Abs(Selected["x2"]-53.39)>.001)throw new Exception("Move test");
-    Undo();TestCorners();TestDimensions();TestRadiusDrag();TestFolds();TestSnap();TestLocks();TestMetal();Close();
+    Undo();TestCorners();TestDimensions();TestRadiusDrag();TestFolds();TestSnap();TestLocks();TestMetal();TestPartUI();Close();
  }
 }

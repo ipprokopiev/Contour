@@ -9,14 +9,17 @@ class MetalSettings {
     [System.Text.Json.Serialization.JsonIgnore] public bool Valid=>Thickness>0&&Radius>0&&K>=0&&K<=1;
 }
 
-sealed class MetalModel {
-    public record struct Bend(double Offset,double Angle,double Radius,int Index){
-        public double Width(MetalSettings m)=>Math.Abs(Angle)*(Radius+m.K*m.Thickness);
-    }
+class RenderMesh {
     public record struct Face(Vector3 A,Vector3 B,Vector3 C,Vector3 D,bool Wall,int BendId=0);
     public List<Face> Faces=new();
     public List<(Vector3 A,Vector3 B)> Edges=new();
     public Vector3 Center,Extent;
+}
+
+sealed class MetalModel:RenderMesh {
+    public record struct Bend(double Offset,double Angle,double Radius,int Index){
+        public double Width(MetalSettings m)=>Math.Abs(Angle)*(Radius+m.K*m.Thickness);
+    }
     public double FlatArea;
     public double Allowance;
     readonly record struct Section(double Start,double End,double X,double Z,double Heading,double Turn,double Radius,int BendId){

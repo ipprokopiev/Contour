@@ -15,6 +15,13 @@ partial class Contour {
             if(d<best){best=d;match=(x,y);}
         }
         void ScreenEnd(PointF p)=>Check((p.X-ox)/scale,(p.Y-oy)/scale);
+        if(Part!=null){
+            Check(doc.w/2,doc.h/2);
+            foreach(var loop in reference){
+                foreach(var p in loop)Check(p.x,p.y);
+                Check((loop.Min(p=>p.x)+loop.Max(p=>p.x))/2,(loop.Min(p=>p.y)+loop.Max(p=>p.y))/2);
+            }
+        }
         for(int j=doc.list.Count-1;j>=-1;j--){
             if(dragging&&j==sel)continue;
             var o=OwnerFields(j);

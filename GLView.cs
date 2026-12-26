@@ -78,10 +78,11 @@ partial class GLView:Control {
         var size=TextRenderer.MeasureText(text,font);
         return new(size.Width+14,size.Height+10);
     }
-    public Rectangle LabelAt(string text,float x,float y,Color bg,Color fg){
-        var size=LabelSize(text,Font);
+    public Rectangle LabelAt(string text,float x,float y,Color bg,Color fg,Font font=null){
+        font??=Font;
+        var size=LabelSize(text,font);
         var r=new Rectangle(Math.Clamp((int)x-size.Width/2,0,Math.Max(0,Width-size.Width)),Math.Clamp((int)y-size.Height/2,0,Math.Max(0,Height-size.Height)),size.Width,size.Height);
-        DrawLabel(text,r,bg,fg,Font);
+        DrawLabel(text,r,bg,fg,font);
         return r;
     }
     public void DrawLabel(string text,Rectangle r,Color bg,Color fg,Font font){

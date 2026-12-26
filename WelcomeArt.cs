@@ -22,14 +22,14 @@ static class WelcomeArt {
         var curve=new Size(21,21);
         using var border=new Pen(hot?C(95,164,246):C(218,225,235),hot?1.6f:1f);
         if(kind>0){
-            bool metal=kind==1;
+            bool metal=kind is 1 or 2;
             using var card=new SolidBrush(metal?(hot?C(221,238,255):C(236,245,255)):Color.White);
             using var active=new Pen(C(116,176,242),1.4f);
             g.FillRoundedRectangle(card,bounds,curve);
             g.DrawRoundedRectangle(metal?active:border,bounds,curve);
             int y=bounds.Height/2;
             Text(g,title,88,y-24,bounds.Width-95,30,18,ink,true);
-            Text(g,metal?"Нов лист  →":"Предстои",88,y+5,bounds.Width-95,22,14,metal?blue:muted,metal);
+            Text(g,kind==2?"Нов детайл  →":metal?"Нов лист  →":"Предстои",88,y+5,bounds.Width-95,22,14,metal?blue:muted,metal);
             var state=g.Save();
             g.TranslateTransform(16,y-30);g.ScaleTransform(.6f,.6f);
             using var outline=new Pen(C(90,110,141),2.6f){LineJoin=LineJoin.Round};
@@ -43,6 +43,7 @@ static class WelcomeArt {
                 Face(light,new(11,55),new(52,32),new(89,52),new(48,76));
                 Face(medium,new(48,76),new(89,52),new(89,28),new(48,51));
             }else if(kind==2){
+                outline.Color=blue;medium.Color=C(144,198,255);dark.Color=C(92,161,242);
                 Face(medium,new(10,30),new(50,53),new(50,93),new(10,70));
                 Face(dark,new(50,53),new(90,30),new(90,70),new(50,93));
                 Face(light,new(10,30),new(50,7),new(90,30),new(50,53));

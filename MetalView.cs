@@ -6,12 +6,16 @@ partial class GLView {
     [DllImport(GL)] static extern void glVertex3f(float x,float y,float z);
     [DllImport(GL)] static extern void glDisable(int capability);
     [DllImport(GL)] static extern void glPolygonOffset(float factor,float units);
-    public void Solid(MetalModel model,double yaw,double elevation,double zoom,PointF pan,int selected){
+    public (Vector3 Right,Vector3 Down,Vector3 Depth,float Factor) Basis(RenderMesh model,double yaw,double elevation,double zoom){
         float factor=(float)(zoom*Math.Min(Width-48,Height-48)/Math.Max(.001,model.Extent.Length())*1.1);
         float cs=(float)Math.Cos(yaw),sn=(float)Math.Sin(yaw),ce=(float)Math.Cos(elevation),se=(float)Math.Sin(elevation);
         var right=new Vector3(cs,-sn,0);
         var down=new Vector3(sn*se,cs*se,-ce);
         var depth=new Vector3(sn*ce,cs*ce,se);
+        return (right,down,depth,factor);
+    }
+    public void Solid(RenderMesh model,double yaw,double elevation,double zoom,PointF pan,int selected,int hover=0){
+        var (right,down,depth,factor)=Basis(model,yaw,elevation,zoom);
         void Vertex(Vector3 point){
             var v=(point-model.Center)*factor;
             glVertex3f(Width/2f+pan.X+Vector3.Dot(v,right),Height/2f+pan.Y+Vector3.Dot(v,down),Vector3.Dot(v,depth));
@@ -30,6 +34,7 @@ partial class GLView {
             float spec=MathF.Pow(MathF.Max(0,Vector3.Dot(n,Vector3.Normalize(depth+light))),20);
             int value=(int)((f.Wall?72:120)+80*diffuse+25*spec);
             if(selected>0&&f.BendId==selected)glColor3ub((byte)(value/4),(byte)(value-26),(byte)(value/2+142));
+            else if(hover>0&&f.BendId==hover)glColor3ub(101,188,253);
             else glColor3ub((byte)(value-15),(byte)(value+6),(byte)(value+27));
             Vertex(f.A);Vertex(f.B);Vertex(f.C);
             Vertex(f.C);Vertex(f.D);Vertex(f.A);
@@ -75,10 +80,20 @@ partial class Contour {
         modelZoom=next;zoomValue.Text=Num(modelZoom*100)+" %";view.Invalidate();
     }
     void ModelDown(MouseEventArgs e){
+        partPress=e.Location;orbiting=false;
         view.Focus();modelDrag=e.Button;lastModelPoint=e.Location;
         view.Capture=true;view.Cursor=Cursors.SizeAll;
     }
     void ModelMove(MouseEventArgs e){
+        if(Part!=null){
+            if(modelDrag==MouseButtons.None){
+                int hit=PartHit(e.Location);
+                if(over!=hit){over=hit;view.Invalidate();}
+                return;
+            }
+            if(!orbiting&&Dist2(e.Location,partPress)<16)return;
+            orbiting=true;over=0;
+        }
         if(modelDrag==MouseButtons.None)return;
         int dx=e.X-lastModelPoint.X,dy=e.Y-lastModelPoint.Y;
         if(modelDrag==MouseButtons.Left){
