@@ -91,7 +91,7 @@ partial class Contour {
         if(shown.Faces.Count==0&&!SelectingRegions&&pull==null){
             view.LabelAt("Проверете скицата и дълбочината",view.Width/2,view.Height/2,Color.White,warning);return;
         }
-        var camera=SelectingRegions?regionView.Camera:pull?.Camera??shown;
+        var camera=SelectingRegions?regionView.Camera:jointMode?.Camera??pull?.Camera??shown;
         if(rim!=null){camera=rim.Base;shown=rim.Result??rim.Base;}
         if(feature?.Preview!=null)camera=shown=feature.Preview;
         var (r,d,depth,factor)=view.Basis(camera,yaw,elevation,modelZoom);
@@ -123,8 +123,9 @@ partial class Contour {
             }
             return 0;
         }
-        var (r,d,depth,scale3)=view.Basis(body,yaw,elevation,modelZoom);
-        var origin=body.Center+(r*(pixel.X-view.Width*.5f-modelPan.X)+d*(pixel.Y-view.Height*.5f-modelPan.Y))/scale3;
+        var camera=jointMode?.Camera??body;
+        var (r,d,depth,scale3)=view.Basis(camera,yaw,elevation,modelZoom);
+        var origin=camera.Center+(r*(pixel.X-view.Width*.5f-modelPan.X)+d*(pixel.Y-view.Height*.5f-modelPan.Y))/scale3;
         // The nearest triangle wins, including curved surfaces which occlude
         // a planar face but cannot themselves be selected as a sketch plane.
         int best=0;float front=float.NegativeInfinity;

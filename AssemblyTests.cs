@@ -39,12 +39,27 @@ partial class Contour {
         if(Parts[1].Joint==null)throw new Exception("Joint apply");
         Undo();if(Parts[1].Joint!=null||Parts[1].Gap!=5)throw new Exception("Joint undo");
         Redo();if(Parts[1].Joint==null)throw new Exception("Joint redo");
+        SelectComponent(2);BeginJoint(Parts[1]);
+        ((ComboBox)right.Controls["jointKind"]).SelectedIndex=1;
+        jointMode.Move(1000);view.Refresh();
+        if(jointMode.Candidate.Joint.Twist!=180||Parts[1].Joint.Twist!=0)throw new Exception("Hinge preview");
+        ((ComboBox)right.Controls["jointKind"]).SelectedIndex=2;
+        jointMode.Move(18.5);view.Refresh();
+        if(Math.Abs(body.Extent.Z-38.5)>.001||jointMode.Candidate.Joint.Twist!=180)throw new Exception("Slider preview");
+        EndJoint(false);
+        if(Parts[1].Joint.Travel!=null||Parts[1].Gap!=0)throw new Exception("Motion cancel");
+        BeginJoint(Parts[1]);((ComboBox)right.Controls["jointKind"]).SelectedIndex=2;
+        jointMode.Move(200);EndJoint(true);
+        if(Parts[1].Gap!=50)throw new Exception("Slider limit");
+        Undo();if(Parts[1].Joint.Travel!=null)throw new Exception("Motion undo");
+        Redo();if(Parts[1].Joint.Travel.Kind!=TravelKind.Slider||Parts[1].Gap!=50)throw new Exception("Motion redo");
         var box=JsonSerializer.Deserialize<Sheet>(File.ReadAllText("Examples/Assembly.cntr1"));
         CommitAssembly(box.part.Components,2,true);BeginJoint(null);
         if(!jointMode.Faces.Any(f=>f.Owner==1)||!jointMode.Faces.Any(f=>f.Owner==2))throw new Exception("Sheet faces");
         EndJoint(false);
     }
     void TestJointGeometry(){
+        TestTravel();
         var hole=Block(0) with{Id=2,Cut=true,Items=[CircleAt(70,30,12)]};
         Sheet support=new(){part=new(){Steps=[Block(0) with{Id=1},hole]}};
         Sheet pin=new(){part=new(){Steps=[Block(1) with{Id=1,Items=[CircleAt(50,30,10)]}]}};
@@ -62,5 +77,34 @@ partial class Contour {
             var expected=a.Center.Float()+System.Numerics.Vector3.Transform(target.Point.Float()-ComponentMesh(a.Source).Center,Orientation(a.Rotation))+3*n;
             if((d-n).Length()>.0001||(b.Center.Float()-expected).Length()>.02)throw new Exception("Concentric joint");
         }
+    }
+    void TestTravel(){
+        var demo=JsonSerializer.Deserialize<Sheet>(File.ReadAllText("Examples/Motion.cntr1"));
+        var preview=Assemble(demo.part);
+        if(preview.Faces.Select(f=>f.BendId).Distinct().Count()!=3||
+           Math.Abs(demo.part.Components[2].Center.Y-45)>.05)throw new Exception("Motion example");
+        foreach(var part in demo.part.Components){
+            var solid=(PartBody)ComponentMesh(part.Source);
+            if(!solid.JointFaces.Any(f=>f.Anchor.Radius>0))throw new Exception("Missing motion reference");
+        }
+        var source=new Sheet{part=new(){Steps=[Block(0) with{Id=1}]}};
+        JointAnchor pivot=new(new(-20,0,10),new(0,0,1),5);
+        JointAnchor center=new(new(0,0,10),new(0,0,1),5);
+        var turn=new JointTravel(TravelKind.Revolute,-30,90);
+        var slide=new JointTravel(TravelKind.Slider,-10,25);
+        Component arm=new("Arm",source,Parent:1){Joint=new(pivot,center){Travel=turn}};
+        Component tip=new("Tip",source,Parent:2){Joint=new(center,center){Travel=slide}};
+        var state=new PartState{Components=[new("Base",source,Fixed:true),turn.At(arm,120),slide.At(tip,-50)]};
+        state=JsonSerializer.Deserialize<PartState>(JsonSerializer.Serialize(state));
+        Assemble(state);
+        if((state.Components[1].Center-new P3(0,20,0)).Length()>.001||
+            (state.Components[2].Center-new P3(0,20,-10)).Length()>.001)throw new Exception("Off-center pivot and linked slider");
+        state.Components[1]=turn.At(arm,0);
+        state.Components[2]=slide.At(tip,100);
+        Assemble(state);
+        if((state.Components[2].Center-new P3(20,0,25)).Length()>.001)throw new Exception("Travel propagation");
+        state.Components[2]=tip with{Gap=30};
+        try{Assemble(state);throw new Exception("Invalid joint limits accepted");}
+        catch(InvalidDataException){}
     }
 }

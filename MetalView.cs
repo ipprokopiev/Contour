@@ -83,6 +83,7 @@ partial class Contour {
         Choose(0,sel);
     }
     void FitModel(){
+        if(jointMode!=null)jointMode.Camera=null;
         modelPan=PointF.Empty;modelZoom=1;yaw=.55;elevation=.63;
         if(Part!=null){yaw=Math.PI/4;elevation=Math.Asin(1/Math.Sqrt(3));over=0;}
         zoomValue.Text="100 %";view.Invalidate();
@@ -96,6 +97,10 @@ partial class Contour {
         modelZoom=next;zoomValue.Text=Num(modelZoom*100)+" %";view.Invalidate();
     }
     void ModelDown(MouseEventArgs e){
+        if(e.Button==MouseButtons.Left&&ModifierKeys.HasFlag(Keys.Shift)&&jointMode is {Move:not null} s){
+            view.Focus();view.Capture=true;view.Cursor=Cursors.SizeWE;
+            s.Drag=(e.X,s.Candidate.Joint.Travel.Position(s.Candidate));return;
+        }
         if(Part!=null&&(CubeDown(e)||FeatureDown(e)||RimDown(e)||PullDown(e)))return;
         if(Part==null&&EdgeDown(e))return;
         partPress=e.Location;orbiting=false;
@@ -103,6 +108,10 @@ partial class Contour {
         view.Capture=true;view.Cursor=Cursors.SizeAll;
     }
     void ModelMove(MouseEventArgs e){
+        if(jointMode?.Drag is {} drag){
+            var t=jointMode.Candidate.Joint.Travel;
+            jointMode.Move(drag.Value+(e.X-drag.X)*(t.Max-t.Min)/Math.Max(200,view.Width*.6));return;
+        }
         if(Part==null&&modelDrag==MouseButtons.None){EdgeMove(e.Location);return;}
         if(Part!=null){
             if(feature?.Press!=null){FeatureMove(e.Location);return;}

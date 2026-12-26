@@ -7,6 +7,9 @@ partial class Contour {
         public int Id=id,First;
         public List<(int Owner,JointAnchor Anchor)> Faces=[default];
         public Component Candidate;
+        public RenderMesh Camera;
+        public Action<double> Move;
+        public (int X,double Value)? Drag;
     }
     JointSession jointMode;
     // Pick whole connected flat patches on folded sheets, without treating
@@ -123,15 +126,20 @@ partial class Contour {
         }
         PreviewJoint(Parts[s.Id-1] with{Parent=owner,Direction=0,Gap=0,Joint=new(from,anchor)});
     }
-    void PreviewJoint(Component c){
+    void PreviewJoint(Component c,bool live=false){
         var s=jointMode;
         var next=Parts.ToList();next[s.Id-1]=c;
+        if(live)s.Camera??=body;
+        else{s.Camera=null;s.Move=null;}
         body=Assemble(new(){Components=next});s.Candidate=c;
-        picked=s.Id;over=0;PanelFields();view.Invalidate();
+        picked=s.Id;over=0;
+        if(!live)PanelFields();
+        view.Invalidate();
     }
     void EndJoint(bool apply){
         var s=jointMode;
         if(apply&&s.Candidate==null)return;
+        if(s.Drag!=null)view.Capture=false;
         jointMode=null;body=s.Original;
         if(apply){
             var next=Parts.ToList();next[s.Id-1]=s.Candidate;
@@ -148,15 +156,18 @@ partial class Contour {
             var j=c.Joint;
             PartNote($"Към №{c.Parent}   {Parts[c.Parent-1].Name}",42);
             PartNote(j.Target.Radius>0?$"Съосност   ·   Ø{Num(j.Moving.Radius*2)} / Ø{Num(j.Target.Radius*2)} мм":"Съвпадение на центровете на плоски лица",54);
-            PartNote($"Отстояние   {Num(c.Gap)} мм\nЗавъртане   {Num(j.Twist)}°\nПосока   {(j.Flip?"обърната":"основна")}",76);
+            JointMotionControls(c);
             Button("Отстояние и ъгъл…",()=>{
-                var v=Ask("Връзка по геометрия",["Отстояние (мм)","Завъртане (°)"],[c.Gap,j.Twist],
-                    a=>a.All(x=>Math.Abs(x)<=1e7),"Отстоянието се измерва по нормалата или оста на второто лице.");
-                if(v!=null)PreviewJoint(c with{Gap=v[0],Joint=j with{Twist=v[1]}});
+                var current=s.Candidate;
+                var t=j.Travel;
+                var v=Ask("Връзка по геометрия",["Отстояние (мм)","Завъртане (°)"],[current.Gap,current.Joint.Twist],
+                    a=>t==null||t.Allows(a[t.Kind==TravelKind.Slider?0:1]),t==null?"Отстоянието се измерва по нормалата или оста на второто лице.":
+                    $"Допустим диапазон за {(t.Kind==TravelKind.Slider?"отстоянието":"ъгъла")} от {Num(t.Min)} до {Num(t.Max)}.");
+                if(v!=null)PreviewJoint(current with{Gap=v[0],Joint=current.Joint with{Twist=v[1]}});
             });
-            Button("Обърни посоката",()=>PreviewJoint(c with{Joint=j with{Flip=!j.Flip}}));
+            Button("Обърни посоката",()=>PreviewJoint(s.Candidate with{Joint=s.Candidate.Joint with{Flip=!j.Flip}}));
             Button("Приложи",()=>EndJoint(true),true);
-            status.Text="    Преглед   ·   Enter за прилагане   ·   Esc за отказ";
+            status.Text=(j.Travel==null?"    Преглед":"    Shift + влачене наляво / надясно за движение")+"   ·   Enter за прилагане   ·   Esc за отказ";
         }else{
             string hint=s.First==0?"Изберете плоско лице или цилиндрична стена на избрания детайл.":s.Faces[s.First].Anchor.Radius>0?
                 "Изберете цилиндрична стена на по-ранен детайл.":"Изберете плоско лице на по-ранен детайл.";

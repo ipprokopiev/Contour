@@ -63,8 +63,10 @@ partial class Contour {
                 string[] dirs=["център","+X","+Y","+Z"];
                 var axis=dirs[Math.Abs(c.Direction)].Replace("+",c.Direction<0?"−":"+");
                 if(c.Joint is {} joint){
-                    PartNote($"{(joint.Target.Radius>0?"Съосност":"Лица")} към №{c.Parent}\n{Num(c.Gap)} мм   ·   {Num(joint.Twist)}°",51);
-                    Button("Редактирай връзката",()=>BeginJoint(c));
+                    string kind=joint.Travel?.Kind switch{
+                        TravelKind.Revolute=>"Въртене",TravelKind.Slider=>"Плъзгач",_=>joint.Target.Radius>0?"Съосност":"Лица"};
+                    PartNote($"{kind} към №{c.Parent}\n{Num(c.Gap)} мм   ·   {Num(joint.Twist)}°",51);
+                    Button(joint.Travel==null?"Редактирай връзката":"Движение и граници…",()=>BeginJoint(c),joint.Travel!=null);
                 }else PartNote($"Към №{c.Parent}   ·   {axis}   ·   {Num(c.Gap)} мм",36);
                 Button("Освободи връзката",()=>Change(c with{Parent=0,Direction=0,Gap=0,Joint=null}));
             }else{

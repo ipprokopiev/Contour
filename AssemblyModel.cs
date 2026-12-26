@@ -53,6 +53,8 @@ partial class Contour {
             var mesh=ComponentMesh(c.Source);
             if(c.Joint is {} joint){
                 if(c.Parent==0||!joint.Valid)throw new InvalidDataException("Невалидна интелигентна връзка.");
+                if(joint.Travel is {} travel&&!travel.Allows(travel.Position(c)))
+                    throw new InvalidDataException("Проверете границите и положението на подвижната връзка.");
                 c=c with{Rotation=joint.Angles(items[c.Parent-1].Rotation)};
             }
             var rotation=Orientation(c.Rotation);

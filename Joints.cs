@@ -13,7 +13,20 @@ record JointAnchor(P3 Point,P3 Normal,double Radius=0){
         return new(sum*(1/area),normal);
     }
 }
+[System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<TravelKind>))]
+enum TravelKind { Revolute, Slider }
+record JointTravel(TravelKind Kind,double Min,double Max){
+    public bool Allows(double value)=>Enum.IsDefined(Kind)&&double.IsFinite(Min)&&double.IsFinite(Max)&&
+        Min<Max&&Min>=-1e8&&Max<=1e8&&value>=Min&&value<=Max;
+    public double Position(Component c)=>Kind==TravelKind.Revolute?c.Joint.Twist:c.Gap;
+    public Component At(Component c,double value){
+        value=Math.Clamp(value,Min,Max);
+        return Kind==TravelKind.Revolute?c with{Joint=c.Joint with{Twist=value}}:c with{Gap=value};
+    }
+}
 record Joint(JointAnchor Moving,JointAnchor Target,double Twist=0,bool Flip=false){
+    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public JointTravel Travel{get;init;}
     [System.Text.Json.Serialization.JsonIgnore]
     public bool Valid=>Moving?.Valid()==true&&Target?.Valid()==true&&(Moving.Radius>0)==(Target.Radius>0)&&double.IsFinite(Twist);
     static Matrix4x4 Frame(P3 n){

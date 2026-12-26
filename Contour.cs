@@ -108,6 +108,7 @@ partial class Contour:Form {
         }
     };
     view.MouseCaptureChanged+=(_,_)=>{
+        if(!view.Capture&&jointMode?.Drag!=null){jointMode.Drag=null;view.Cursor=Cursors.Hand;}
         if(!view.Capture&&feature?.Press!=null){feature.Press=null;feature.Update();}
         if(!view.Capture&&rim?.Pressed!=null){rim.Pressed=null;rim.Moving=false;UpdateRims();}
         if(!view.Capture&&extension!=null)extension.Dragging=false;
