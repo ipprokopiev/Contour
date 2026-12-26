@@ -126,7 +126,7 @@ sealed class MetalModel:RenderMesh {
         void Rim(double u,double v,double u1,double v1){
             if(box!=null&&(alongX?box.Interior(v,u,v1,u1):box.Interior(u,v,u1,v1)))return;
             var a=P(u,v,1);var b=P(u1,v1,1);var c=P(u1,v1,-1);var d=P(u,v,-1);
-            Faces.Add(new(a,b,c,d,true));Edges.Add((a,b));Edges.Add((c,d));
+            Faces.Add(alongX&&u!=u1?new(a,b,c,d,true):new(d,c,b,a,true));Edges.Add((a,b));Edges.Add((c,d));
             if(box==null||Math.Abs(u-u1)>.00001||Math.Abs(v-v1)<.001)return;
             bool high=Math.Abs(u-sections[^1].End)<.00011;
             if(!high&&Math.Abs(u)>.00011)return;
@@ -162,8 +162,10 @@ sealed class MetalModel:RenderMesh {
             for(int i=1;i<active.Count;i+=2){
                 var a=active[i-1];var b=active[i];
                 double v0=a.At(left),v1=a.At(right),w0=b.At(left),w1=b.At(right);
-                for(int s=-1;s<=1;s+=2)
-                    Faces.Add(new(P(left,v0,s),P(right,v1,s),P(right,w1,s),P(left,w0,s),false,bendId));
+                for(int s=-1;s<=1;s+=2){
+                    var p=P(left,v0,s);var q=P(right,v1,s);var r=P(right,w1,s);var t=P(left,w0,s);
+                    Faces.Add((s==1)==alongX?new(t,r,q,p,false,bendId):new(p,q,r,t,false,bendId));
+                }
                 Rim(left,v0,right,v1);Rim(right,w1,left,w0);
             }
             left=right;

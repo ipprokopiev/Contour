@@ -1,5 +1,5 @@
 partial class Contour {
-    static string OperationName(PartStep s)=>s.Form!=null?s.Form.Title:s.Treatment is {} t?t.Bevel?"Фаска":"Закръгляне":string.IsNullOrWhiteSpace(s.Name)?
+    static string OperationName(PartStep s)=>s.Import!=null?"Импорт STEP":s.Form!=null?s.Form.Title:s.Treatment is {} t?t.Bevel?"Фаска":"Закръгляне":string.IsNullOrWhiteSpace(s.Name)?
         s.Mode switch{BodyMode.Auto=>"Изтегляне",BodyMode.Cut=>"Изрез",_=>ModeName(s.Mode)}:s.Name;
     void SelectOperation(int index,bool previewOnly=false){
         if(reviewing||previewOnly)body=BuildPart(Part.Steps.Take(previewOnly?index+1:Part.Steps.Count));
@@ -34,6 +34,7 @@ partial class Contour {
         int index=activeStep;
         var s=Part.Steps[index];
         right.Controls.Add(Caption($"D{s.Id}   {OperationName(s)}",220));
+        if(s.Import!=null){PartNote("Внесена основа без история на изходния модел.");return;}
         if(!s.Suppressed&&s.Form!=null){
             if(!reviewing)right.Controls.Add(ActionButton("Редактирай операцията","\uE70F",216,()=>StartForm(s.Form.Kind,index),true));
         }else if(!s.Suppressed&&s.Treatment is {} t){

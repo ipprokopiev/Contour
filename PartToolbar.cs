@@ -51,7 +51,7 @@ partial class Contour {
         filletTool.Chosen=rim?.Bevel==false;bevelTool.Chosen=rim?.Bevel==true;
         finishTool.Visible=!inModel;
         sketchTool.Visible=inModel;
-        sketchesTool.Visible=inModel&&Part.Draft==null&&Part.Steps.Count>0;
+        sketchesTool.Visible=inModel&&Part.Draft==null&&Part.Steps.Any(s=>s.Import==null);
         sketchesTool.Enabled=model||Reusing&&pull==null;
         sketchesTool.Chosen=Reusing;sketchesTool.Invalidate();
         parameterTool.Enabled=model;

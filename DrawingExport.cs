@@ -1,7 +1,7 @@
 using System.Diagnostics;
 
 partial class Contour {
-    bool CanExportDrawing=>extension==null&&pull==null&&!reviewing&&!SelectingRegions&&
+    bool CanExportDrawing=>extension==null&&pull==null&&!reviewing&&!SelectingRegions&&body?.MeshOnly!=true&&
         (doc.metal!=null||Part!=null&&Part.Draft==null&&body?.Faces.Count>0);
     void ExportDrawing(){
         if(!CanExportDrawing||dragging||radiusDrag!=null||selectionDrag!=null)return;

@@ -86,6 +86,9 @@ partial class Contour {
         help.SetToolTip(fit,"Побери целия лист  ·  Home");help.SetToolTip(save,"Запази файл  ·  Ctrl+S");
         help.SetToolTip(undoButton,"Отмени последното действие  ·  Ctrl+Z");
         bar.Controls.AddRange([modes,documentTitle,undoButton,fit,save,pdfButton]);
+        exchangeButton=ActionButton("Обмен ▾","",95,ExchangeMenu,false,false);
+        help.SetToolTip(exchangeButton,"Импорт и експорт на STEP, STL и DXF");
+        bar.Controls.Add(exchangeButton);
         flatButton=ActionButton("Разгъвка","",105,()=>SwitchMetalView(false));
         modelButton=ActionButton("3D изглед","",105,()=>SwitchMetalView(true));
         bar.Controls.AddRange([flatButton,modelButton]);
@@ -95,6 +98,7 @@ partial class Contour {
             save.Location=new Point(bar.Width-137,11);fit.Location=new Point(save.Left-118,11);undoButton.Location=new Point(fit.Left-108,11);
             pdfButton.Location=new Point(undoButton.Left-86,11);
             int limit=pdfButton.Visible?pdfButton.Left:undoButton.Left;
+            exchangeButton.Location=new(limit-97,11);limit-=97;
             int space=Math.Max(0,limit-modes.Right-12);
             int w=Math.Min(space,320);
             documentTitle.Bounds=new Rectangle(Math.Max(modes.Right+6,Math.Min(limit-w-6,(bar.Width-w)/2)),9,w,42);
@@ -143,12 +147,13 @@ partial class Contour {
     }
     void RefreshHeader(){
         if(doc.metal==null&&Part==null)inModel=false;
-        partTools.Visible=Part!=null;left.Visible=Part==null||!inModel;
+        partTools.Visible=Part!=null&&body?.MeshOnly!=true;left.Visible=Part==null||!inModel;
+        exchangeButton.Enabled=pull==null&&rim==null&&feature==null&&extension==null&&!reviewing&&!SelectingRegions;
         RefreshPartTools();
         tools[2].Visible=Part==null;
         fitButton.Text=Part==null?"Цял лист":inModel?"Детайл":"Рамка";
         flatButton.Visible=modelButton.Visible=doc.metal!=null;
-        pdfButton.Visible=doc.metal!=null||Part!=null&&inModel;
+        pdfButton.Visible=doc.metal!=null||Part!=null&&inModel&&body?.MeshOnly!=true;
         pdfButton.Enabled=CanExportDrawing;
         documentTitle.Visible=doc.metal==null;
         flatButton.Chosen=!inModel;modelButton.Chosen=inModel;

@@ -2,8 +2,6 @@ using System.Text.Json;
 using Item=System.Collections.Generic.Dictionary<string,double>;
 
 partial class Contour {
-    static Item CircleAt(double x,double y,double d)=>new(){{"t",1},{"x",x},{"y",y},{"d",d}};
-    static Item SegmentAt(double x,double y,double x2,double y2)=>new(){{"t",6},{"x",x},{"y",y},{"x2",x2},{"y2",y2}};
     void TestLinks(){
         static void Near(double a,double b){
             if(Math.Abs(a-b)>1e-6)throw new Exception($"Relation {a} versus {b}");

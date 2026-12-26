@@ -173,7 +173,7 @@ partial class Contour:Form {
  }
  void LoadFile(){
     using var d=new OpenFileDialog{DefaultExt=ProjectExtension[1..],
-        Filter="Проекти на Contour (*.cntr1, *.json)|*.cntr1;*.json|"+ProjectFilter+"|Стари проекти (*.json)|*.json"};
+        Filter="Поддържани файлове|*.cntr1;*.json;*.step;*.stp;*.stl;*.dxf|"+ProjectFilter+"|Стари проекти (*.json)|*.json|"+ExchangeFilter};
     if(d.ShowDialog(this)==DialogResult.OK)OpenSketch(d.FileName);
  }
  bool CanReplaceSketch(){
@@ -182,6 +182,8 @@ partial class Contour:Form {
         MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)==DialogResult.Yes;
  }
  void OpenSketch(string path){
+    var ext=Path.GetExtension(path).ToLowerInvariant();
+    if(ext is ".step" or ".stp" or ".stl" or ".dxf"){ImportFile(path,ext);return;}
     Sheet next;
     try{
         using var data=JsonDocument.Parse(File.ReadAllText(path));
@@ -298,7 +300,7 @@ partial class Contour:Form {
         "    "+help.GetToolTip(tools[t])+"    ·    Esc за отказ";
     if(t==0&&OwnerLocked(index))status.Text=LockedHint;
     if(inModel){status.Text=ModelHint;view.Cursor=Cursors.Hand;}
-    if(Part!=null&&inModel)status.Text=body.Planes.Count==0?"    Изберете равнина за първата скица.":"    Щракнете върху лице за избор   ·   Влачете за въртене   ·   Среден бутон за преместване";
+    if(Part!=null&&inModel)status.Text=body.MeshOnly?"    STL   ·   Влачете за въртене   ·   Среден бутон за преместване":body.Faces.Count==0?"    Изберете равнина за първата скица.":"    Щракнете върху лице за избор   ·   Влачете за въртене   ·   Среден бутон за преместване";
     if(Part!=null&&!inModel&&t==0&&index<0)status.Text="    Начертайте затворен профил и натиснете „Завърши скицата“.";
     if(SelectingRegions)status.Text="    Щракнете за избор   ·   Влачете контура за дълбочина   ·   "+(Reusing?"Esc за изход":"Esc за редакция");
     if(!inModel&&t==0&&!OwnerLocked(index)){

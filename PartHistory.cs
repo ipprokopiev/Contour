@@ -29,7 +29,7 @@ partial class Contour {
     static PartStep Attach(PartStep s,PartBody result,List<Support> sources){
         var f=s.Plane;
         var link=f.Link;
-        if(link==null&&f.Name=="Лице")link=Locate(sources,f);
+        if(link==null&&f.Name=="Лице"&&!result.Resolved.Any(x=>x.Import!=null))link=Locate(sources,f);
         if(link==null)return s;
         var support=sources.FirstOrDefault(x=>x.Id==link.Source&&x.Key==link.Key);
         if(support==null)throw new InvalidOperationException($"Липсва опорното лице от операция D{link.Source}.");
@@ -40,7 +40,7 @@ partial class Contour {
         var basis=FaceFrame(candidates[0],out double w,out double h);
         return s with{Plane=basis with{Link=link},Width=w,Height=h};
     }
-    PartBody BuildPart(IEnumerable<PartStep> steps,Dictionary<string,string> parameters=null,bool measure=false){
+    PartBody BuildPart(IEnumerable<PartStep> steps,Dictionary<string,string> parameters=null,bool measure=false,Stream stepOutput=null){
         var result=new PartBody();
         var sources=new List<Support>();
         var values=DimensionValues(parameters??Part?.Parameters??[]);
@@ -55,6 +55,10 @@ partial class Contour {
                 var s=input.Id==0?input with{Id=i}:input;
                 if(result.Resolved.Any(o=>o.Id==s.Id)||s.Id<1)throw new InvalidDataException();
                 if(s.Suppressed){result.Resolved.Add(s);continue;}
+                if(s.Import!=null){
+                    if(i!=1||s.Import.Mesh&&all.Length!=1)throw new InvalidOperationException("Невалидна основа.");
+                    result.ImportGeometry(s.Import);result.Resolved.Add(s);continue;
+                }
                 if(s.Form is {Kind:not "Revolve"}){
                     result.FormBody(s);result.Finish();result.Resolved.Add(s);values["D"+s.Id]=s.Depth;
                     continue;
@@ -97,6 +101,7 @@ partial class Contour {
                 sources.AddRange(Supports(s,paths));
                 result.Resolved.Add(s);
             }
+            if(stepOutput!=null)result.WriteStep(stepOutput);
             if(measure)result.MeasureDrawing();
             else result.ReadRims();
             return result;

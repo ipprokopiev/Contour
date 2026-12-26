@@ -35,6 +35,7 @@ partial class Contour {
         app.TestPartGeometry();
         app.TestBodies();
         app.TestLinks();
+        app.TestExchange();
         app.TestSavedSketchGeometry();
         app.TestDrawingPdf();
         var fake=new Release("99.0.0",new string('A',64),50000,Convert.ToBase64String(new byte[64]));
