@@ -107,6 +107,7 @@ partial class Contour:Form {
         }
     };
     view.MouseCaptureChanged+=(_,_)=>{
+        if(!view.Capture&&feature?.Press!=null){feature.Press=null;feature.Update();}
         if(!view.Capture&&rim?.Pressed!=null){rim.Pressed=null;rim.Moving=false;UpdateRims();}
         if(!view.Capture&&extension!=null)extension.Dragging=false;
         if(!view.Capture&&selectionDrag!=null)StopSelection();
@@ -230,6 +231,11 @@ partial class Contour:Form {
             if(k==Keys.Enter){EndRims(true);return true;}
             return base.ProcessCmdKey(ref m,k);
         }
+        if(feature!=null){
+            if(k==Keys.Escape){EndForm(false);return true;}
+            if(k==Keys.Enter){EndForm(true);return true;}
+            return base.ProcessCmdKey(ref m,k);
+        }
         if(extension!=null){
             if(k==Keys.Escape){EndExtension(false);return true;}
             if(k==Keys.Enter){EndExtension(true);return true;}
@@ -302,7 +308,8 @@ partial class Contour:Form {
  void PanelFields(){
     hotBody=null;
     RefreshHeader();right.SuspendLayout();Clear(right);right.AutoScrollPosition=Point.Empty;
-    if(rim!=null)RimInspector();
+    if(feature!=null)FeatureInspector();
+    else if(rim!=null)RimInspector();
     else if(extension!=null)ExtensionInspector();
     else if(pull!=null)PullInspector();
     else if(SelectingRegions)RegionInspector();

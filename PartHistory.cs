@@ -3,6 +3,7 @@ partial class Contour {
     // it. OCC face enumeration order can change as holes split or merge faces.
     record Support(int Id,string Key,P3 Origin,P3 Normal);
     static IEnumerable<Support> Supports(PartStep s,List<List<Segment>> paths){
+        if(s.Form!=null)yield break;
         var plane=s.Plane;
         yield return new(s.Id,"end",plane.Origin+plane.N*s.Depth,plane.N);
         foreach(var edge in paths.SelectMany(p=>p)){
@@ -54,6 +55,10 @@ partial class Contour {
                 var s=input.Id==0?input with{Id=i}:input;
                 if(result.Resolved.Any(o=>o.Id==s.Id)||s.Id<1)throw new InvalidDataException();
                 if(s.Suppressed){result.Resolved.Add(s);continue;}
+                if(s.Form is {Kind:not "Revolve"}){
+                    result.FormBody(s);result.Finish();result.Resolved.Add(s);values["D"+s.Id]=s.Depth;
+                    continue;
+                }
                 if(s.Treatment!=null){
                     result.Treat(s);result.Finish();result.Resolved.Add(s);values["D"+s.Id]=s.Depth;
                     continue;

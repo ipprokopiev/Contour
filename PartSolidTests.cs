@@ -8,6 +8,25 @@ partial class Contour {
     };
     static Sheet TwoPlates()=>new(){w=100,h=60,part=new(){Steps=[Plate(0,1),Plate(10,2)],NextId=3}};
     void TestBodiesUI(){
+        doc=new(){part=new()};history.Clear();redo.Clear();Open();Fit();
+        BeginSketch(Block(0).Plane,100,60);
+        CompleteSketch();SelectVisibleAreas();StartForm("Revolve");view.Refresh();
+        var label=feature.Label;
+        var mouse=new MouseEventArgs(MouseButtons.Left,1,label.X+8,label.Y+8,0);
+        ModelDown(mouse);PartMouseUp(new(MouseButtons.Left,1,mouse.X,mouse.Y+90,0));view.Capture=false;
+        CheckVolume(feature.Preview,Math.PI*270000);
+        EndForm(true);StartForm("Revolve",0);feature.Amount.Text="180";EndForm(true);
+        CheckVolume(body,Math.PI*180000);
+        Undo();CheckVolume(body,Math.PI*270000);
+        doc=TwoPlates();history.Clear();redo.Clear();Open();Fit();view.Refresh();
+        foreach(var kind in new[]{"Shell","Mirror","Linear","Circular"}){
+            if(kind=="Shell")picked=body.Planes.FindIndex(f=>f.Plane.N.Z>.99&&f.BodyKey=="2")+1;
+            StartForm(kind);view.Refresh();
+            if(feature.Preview==null)throw new Exception(feature.Note.Text);
+            EndForm(true);
+            CheckVolume(BuildPart(JsonSerializer.Deserialize<List<PartStep>>(JsonSerializer.Serialize(Part.Steps))),body.Volume);
+            Undo();CheckVolume(body,120000);
+        }
         doc=TwoPlates();history.Clear();redo.Clear();Open();Fit();view.Refresh();
         foreach(bool bevel in new[]{false,true}){
             (bevel?bevelTool:filletTool).PerformClick();view.Refresh();
@@ -61,6 +80,19 @@ partial class Contour {
         ClosePull(false);
     }
     void TestBodies(){
+        var block=Block(0) with{Id=1};
+        PartStep Feature(string kind,double value,int axis=0,int count=2)=>Block(0) with{
+            Id=2,Depth=value,Form=new(kind,"1",axis,0,count,0,new("Лице",new(0,0,20),new(1,0,0),new(0,1,0)))};
+        var revolved=BuildPart([Feature("Revolve",360) with{Operation=BodyMode.New}]);
+        CheckVolume(revolved,Math.PI*360000);
+        CheckVolume(BuildPart([block,Feature("Shell",2)]),120000-96*56*18);
+        var mirrored=BuildPart([block,Feature("Mirror",60)]);
+        CheckVolume(mirrored,240000);
+        if(mirrored.Bodies.Count!=2||Math.Abs(mirrored.Extent.X-220)>.01)throw new Exception("Mirror");
+        var run=BuildPart([block,Feature("Linear",120,0,4)]);
+        if(run.Bodies.Count!=4||Math.Abs(run.Extent.X-460)>.01)throw new Exception("Linear");
+        var radial=Feature("Circular",360,2,6);
+        CheckVolume(BuildPart([block,radial with{Form=radial.Form with{Offset=120}}]),720000);
         var basis=BuildPart([Block(0)]);
         var edges=basis.Rims.Where(x=>x.Value.All(v=>v.Z>19.99)).Select(x=>x.Key).Take(2).ToArray();
         foreach(bool bevel in new[]{false,true}){

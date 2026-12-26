@@ -28,6 +28,9 @@ partial class Contour {
         cutTool.IconId=10;
         filletTool=Add("Закръгляне",127,()=>StartRims(false),"Закръгляне на 3D ръбове");
         bevelTool=Add("Фаска",92,()=>StartRims(true),"Симетрична фаска");
+        formsTool=Add("Операции ▾",116,FeatureMenu,"Завъртане, кухо тяло, огледално копие и масиви");
+        featureTimer.Tick+=(_,_)=>feature?.Update();
+        FormClosed+=(_,_)=>featureTimer.Dispose();
         rimTimer.Tick+=(_,_)=>UpdateRims();
         FormClosed+=(_,_)=>rimTimer.Dispose();
         Separator();
@@ -39,6 +42,9 @@ partial class Contour {
     }
     void RefreshPartTools(){
         if(Part==null)return;
+        partTools.Enabled=feature==null;
+        formsTool.Visible=inModel&&pull==null&&rim==null;
+        formsTool.Enabled=!reviewing&&(SelectingRegions?SelectedKeys.Length>0:body?.Bodies.Count>0);
         bool model=inModel&&!reviewing&&pull==null&&!SelectingRegions&&rim==null;
         filletTool.Visible=bevelTool.Visible=inModel&&body?.Bodies.Count>0&&!SelectingRegions&&pull==null;
         filletTool.Enabled=bevelTool.Enabled=model;

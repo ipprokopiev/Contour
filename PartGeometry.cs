@@ -34,6 +34,8 @@ enum BodyMode { Auto,New,Join,Cut,Intersect }
 record PartStep(SketchPlane Plane,double Width,double Height,List<Item> Items,double Depth,bool Cut,Item Frame){
     [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)]
     public EdgeTreatment Treatment{get;init;}
+    [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)]
+    public FormFeature Form{get;init;}
     [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingDefault)]
     public BodyMode Operation{get;init;}
     [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)]

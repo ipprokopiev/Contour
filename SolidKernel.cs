@@ -108,6 +108,7 @@ sealed partial class PartBody {
         using var ring=wire.Wire();
         using var cap=new BRepBuilderAPI_MakeFace(ring,true);
         using var face=cap.Face();
+        if(s.Form?.Kind=="Revolve")return Revolve(s,face);
         var d=s.Plane.N*s.Depth;
         using var prism=new BRepPrimAPI_MakePrism(face,new gp_Vec(d.X,d.Y,d.Z));
         return prism.Shape();
@@ -119,7 +120,15 @@ sealed partial class PartBody {
         return op.Shape();
     }
     static TopoDS_Shape Island(TopoDS_Shape cells,PartStep s,PointD point){
-        var probe=Point(s.Plane.World(point)+s.Plane.N*(s.Depth*.5));
+        var start=s.Plane.World(point);
+        var middle=start+s.Plane.N*(s.Depth*.5);
+        if(s.Form is {Kind:"Revolve"} f){
+            var axis=f.Axis==0?s.Plane.U:s.Plane.V;
+            var center=f.Axis==0?s.Plane.World(point.x,f.Offset):s.Plane.World(f.Offset,point.y);
+            var radius=start-center;double angle=s.Depth*Math.PI/360;
+            middle=center+radius*Math.Cos(angle)+axis.Cross(radius)*Math.Sin(angle);
+        }
+        var probe=Point(middle);
         using var parts=new TopExp_Explorer(cells,TopAbs_ShapeEnum.TopAbs_SOLID);
         foreach(var piece in parts){
             using var test=new BRepClass3d_SolidClassifier(piece,probe,1e-7);

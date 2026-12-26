@@ -43,7 +43,7 @@ partial class Contour {
             int i=j;var s=Part.Steps[i];
             var row=ActionButton($"D{s.Id}   {OperationName(s)}",s.Suppressed?"\uE769":s.Inward?"\uE74B":"\uE74A",220,()=>SelectOperation(i));
             row.Height=52;row.Chosen=i==activeStep;row.Name="step"+i;
-            row.Detail=s.Suppressed?"Потисната":s.Treatment!=null?$"{Num(s.Depth)} мм   ·   {s.Treatment.Edges.Length} ръба":(s.Through?"Проходен":$"{Num(s.Inward?-s.Depth:s.Depth)} мм")+"   ·   "+
+            row.Detail=s.Suppressed?"Потисната":s.Form is {} f?Num(s.Depth)+(f.Kind is "Circular" or "Revolve"?"°":" мм")+(f.Kind is "Circular" or "Linear"?"   ×   "+f.Count:""):s.Treatment!=null?$"{Num(s.Depth)} мм   ·   {s.Treatment.Edges.Length} ръба":(s.Through?"Проходен":$"{Num(s.Inward?-s.Depth:s.Depth)} мм")+"   ·   "+
                 (s.SketchSource!=0?$"скица D{s.SketchSource}":s.Plane.Link is {} l?$"върху D{l.Source}":s.Plane.Name);
             row.Margin=new Padding(1,1,1,1);right.Controls.Add(row);
         }
@@ -81,12 +81,14 @@ partial class Contour {
         }
         var camera=SelectingRegions?regionView.Camera:pull?.Camera??shown;
         if(rim!=null){camera=rim.Base;shown=rim.Result??rim.Base;}
+        if(feature?.Preview!=null)camera=shown=feature.Preview;
         var (r,d,depth,factor)=view.Basis(camera,yaw,elevation,modelZoom);
         DrawFloor(camera,r,d,factor);
-        if(shown.Faces.Count>0)view.Solid(shown,yaw,elevation,modelZoom,modelPan,picked,SelectingRegions?0:over,camera,highlightBody:hotBody);
-        if(SelectingRegions)DrawRegions();
+        if(shown.Faces.Count>0)view.Solid(shown,yaw,elevation,modelZoom,modelPan,picked,SelectingRegions||feature?.Preview!=null?0:over,camera,highlightBody:hotBody);
+        if(SelectingRegions&&feature?.Preview==null)DrawRegions();
         if(pull!=null)DrawPull(pull);
         if(rim!=null)DrawOrHitRims();
+        if(feature!=null)DrawFeatureSize(camera);
         DrawCube(r,d,depth);
         if(reviewing)view.LabelAt($"Преглед до D{Part.Steps[activeStep].Id}  ·  Esc за край",view.Width/2,30,blue,Color.White);
         var o=new PointF(57,view.Height-53);
@@ -129,6 +131,19 @@ partial class Contour {
         return best;
     }
     void PartMouseUp(MouseEventArgs e){
+        if(feature!=null){
+            if(feature.Press is {} press){
+                if(Dist2(e.Location,press)>4)FeatureMove(e.Location);
+                else{feature.Amount.Focus();feature.Amount.SelectAll();}
+                feature.Press=null;view.Cursor=Cursors.Hand;feature.Update();return;
+            }
+            if(feature.Step.Form is {Kind:"Shell",Opening:null}&&modelDrag==MouseButtons.Left&&!orbiting&&PartHit(e.Location) is int face&&face>0){
+                var plane=body.Planes[face-1];
+                feature.Step=feature.Step with{Form=feature.Step.Form with{Opening=plane.Plane,Body=plane.BodyKey}};
+                PanelFields();
+            }
+            return;
+        }
         if(rim!=null){RimUp(e.Location);return;}
         if(pull!=null){
             if(pull.Drag&&e.Button==MouseButtons.Left){PullMove(e.Location);EndPullDrag();}
