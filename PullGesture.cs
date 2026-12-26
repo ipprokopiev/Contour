@@ -25,7 +25,8 @@ partial class Contour {
         var center=new Vector2(view.Width*.5f+modelPan.X,view.Height*.5f+modelPan.Y);
         Vector2 Project(Vector3 v)=>new(Vector3.Dot(r,v)*factor,Vector3.Dot(d,v)*factor);
         PointF At(Vector2 v)=>new(v.X,v.Y);
-        var color=p.Cut?Color.FromArgb(202,67,16):blue;
+        var color=p.Mode switch{BodyMode.Cut=>Color.FromArgb(202,67,16),
+            BodyMode.Intersect=>Color.FromArgb(112,65,191),BodyMode.Join=>sideB,_=>blue};
         p.Targets.Clear();
         foreach(var area in p.Areas){
             var plane=area.Source?.Plane??Part.Draft;
@@ -51,7 +52,7 @@ partial class Contour {
             }
             // After a cut, outline the opening instead of projecting its hidden
             // bottom over the front face.
-            bool opening=p.Cut&&p.Result!=null&&!p.Drag;
+            bool opening=p.InwardMode&&p.Result!=null&&!p.Drag;
             view.PathGL(7,Color.FromArgb(p.Drag?113:55,color),
                 area.Fill.SelectMany(strip=>strip).Select(v=>opening?At(Base(v)):Cap(v)));
             foreach(var loop in opening?bottom:cap)view.PathGL(2,color,loop,p.Drag?2.5f:2);
@@ -140,11 +141,12 @@ partial class Contour {
         if(p.Automatic&&depth!=0){
             bool cut=Math.Sign(depth)==p.Inward[p.Handle.Source?.Id??0];
             if(p.Cut!=cut){
-                p.Cut=cut;requestedCut=cut;p.ThroughButton=null;PanelFields();
+                p.Mode=cut?BodyMode.Cut:BodyMode.Auto;requestedCut=cut;PanelFields();
             }
         }
         p.Value=depth==0?0:depth*p.Sense;
-        p.Result=null;p.Through=false;
+        if(p.Result!=null){p.Result=null;RefreshTargets(p);}
+        p.Through=false;
         if(p.ThroughButton!=null)p.ThroughButton.Chosen=false;
         p.Sync=true;p.Field.Text=DepthText(p.Value);p.Sync=false;
         if(p.Frame.Error)p.Frame.ShowError(false);

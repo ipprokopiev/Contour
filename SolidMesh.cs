@@ -11,12 +11,16 @@ using OCC.Core.TopoDS;
 
 sealed partial class PartBody {
     public void Finish(){
-        if(solid==null)return;
-        using var mesh=new BRepMesh_IncrementalMesh(solid,.025,false,.12,false);
         Faces.Clear();Edges.Clear();Planes.Clear();
+        Vector3 min=new(float.PositiveInfinity),max=new(float.NegativeInfinity);
+        foreach(var (key,solid) in solids)MeshPiece(key,solid,ref min,ref max);
+        if(Faces.Count==0)throw new InvalidOperationException("Не е получено тяло.");
+        Center=(min+max)/2;Extent=max-min;
+    }
+    void MeshPiece(string bodyKey,TopoDS_Shape solid,ref Vector3 min,ref Vector3 max){
+        using var mesh=new BRepMesh_IncrementalMesh(solid,.025,false,.12,false);
         var borders=new Dictionary<(Vector3,Vector3),(Vector3 a,Vector3 b,Vector3 n,bool smooth)>();
         static Vector3 Key(Vector3 v)=>new(MathF.Round(v.X,4),MathF.Round(v.Y,4),MathF.Round(v.Z,4));
-        Vector3 min=new(float.PositiveInfinity),max=new(float.NegativeInfinity);
         using var explorer=new TopExp_Explorer(solid,TopAbs_ShapeEnum.TopAbs_FACE);
         foreach(var shape in explorer){
             using var face=TopoDS.Face(shape);
@@ -53,13 +57,13 @@ sealed partial class PartBody {
                 if(normal.Length()<1e-14)continue;
                 var unit=normal.Unit().Float();
                 Side(a,b,unit);Side(b,c,unit);Side(c,a,unit);
-                Faces.Add(new(x.Float(),y.Float(),z.Float(),z.Float(),false,plane==null?0:Planes.Count+1));
+                Faces.Add(new(x.Float(),y.Float(),z.Float(),z.Float(),false,plane==null?0:Planes.Count+1,bodyKey));
                 if(plane!=null)triangles.Add([plane.Local(x),plane.Local(y),plane.Local(z)]);
             }
             if(plane!=null){
                 var loops=Clipper.Union(triangles,new PathsD(),FillRule.NonZero,6);
                 if(loops.Count==0)throw new InvalidOperationException("Лице с нулева площ.");
-                Planes.Add(new(plane,loops));
+                Planes.Add(new(plane,loops,bodyKey));
             }
             foreach(var ((i,j),normal) in boundary){
                 var a=nodes[i].Float();var b=nodes[j].Float();
@@ -70,8 +74,6 @@ sealed partial class PartBody {
             }
         }
         foreach(var edge in borders.Values)if(!edge.smooth)Edges.Add((edge.a,edge.b));
-        if(Faces.Count==0)throw new InvalidOperationException("Не е получено тяло.");
-        Center=(min+max)/2;Extent=max-min;
     }
 
     // Intersect display triangles for the sketch underlay only. This never

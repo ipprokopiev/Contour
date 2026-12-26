@@ -1,5 +1,6 @@
 partial class Contour {
-    static string OperationName(PartStep s)=>string.IsNullOrWhiteSpace(s.Name)?s.Cut?"Изрез":"Изтегляне":s.Name;
+    static string OperationName(PartStep s)=>string.IsNullOrWhiteSpace(s.Name)?
+        s.Mode switch{BodyMode.Auto=>"Изтегляне",BodyMode.Cut=>"Изрез",_=>ModeName(s.Mode)}:s.Name;
     void SelectOperation(int index,bool previewOnly=false){
         if(reviewing||previewOnly)body=BuildPart(Part.Steps.Take(previewOnly?index+1:Part.Steps.Count));
         reviewing=previewOnly;

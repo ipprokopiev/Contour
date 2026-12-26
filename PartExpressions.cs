@@ -89,7 +89,7 @@ partial class Contour {
             var plane=offset==0&&ax==0&&ay==0?s.Plane:Tilt(s.Plane,w,h,offset,ax,ay);
             s=s with{Plane=plane with{Link=link with{Offset=offset,AngleX=ax,AngleY=ay}}};
         }
-        double depth=Eval("depth",s.Cut?-s.Depth:s.Depth);
+        double depth=Eval("depth",s.Inward?-s.Depth:s.Depth);
         foreach(var key in frame.Keys.Where(IsCornerKey).ToArray())frame[key]=Eval(key,frame[key]);
         foreach(var o in items){
             foreach(var k in o.Keys.Where(k=>k is "x" or "y" or "x2" or "y2" or "d" or "w" or "h" or "n" or "r"||IsCornerKey(k)).ToArray())
@@ -101,6 +101,6 @@ partial class Contour {
                 if(shape[key]<0||shape[key]>FieldLimit(shape,key)+1e-7)
                     throw new InvalidOperationException("Радиусът или фаската надвишава размера на профила.");
         values["D"+s.Id]=depth;values["W"+s.Id]=w;values["H"+s.Id]=h;
-        return s with{Width=w,Height=h,Depth=s.Cut?-depth:depth,Frame=frame,Items=items};
+        return s with{Width=w,Height=h,Depth=s.Inward?-depth:depth,Frame=frame,Items=items};
     }
 }

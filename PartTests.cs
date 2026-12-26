@@ -103,6 +103,7 @@ partial class Contour {
         CheckVolume(BuildPart([ring]),Math.PI*(144-36)*20,.0001);
     }
     void TestPartUI(){
+        TestBodiesUI();
         TestRegionUI();
         TestSavedSketchUI();
         doc=new(){part=new()};history.Clear();Open();Fit();view.Refresh();

@@ -18,7 +18,7 @@ class MetalSettings {
 }
 
 class RenderMesh {
-    public record struct Face(Vector3 A,Vector3 B,Vector3 C,Vector3 D,bool Wall,int BendId=0);
+    public record struct Face(Vector3 A,Vector3 B,Vector3 C,Vector3 D,bool Wall,int BendId=0,string BodyKey=null);
     public List<Face> Faces=new();
     public List<(Vector3 A,Vector3 B)> Edges=new();
     public Vector3 Center,Extent;

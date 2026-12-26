@@ -5,9 +5,9 @@ sealed partial class PartBody {
     // Measure the solid, not the sampled circumference of an extruded arc.
     public P3 DrawingSize{get;private set;}
     public void MeasureDrawing(){
-        if(solid==null)return;
+        if(solids.Count==0)return;
         var box=new OCC.Core.Bnd.Bnd_Box();
-        OCC.Core.BRepBndLib.BRepBndLib.AddOptimal(solid,ref box,false,false);
+        IncludeBounds(ref box,null);
         var lo=box.CornerMin();var hi=box.CornerMax();
         DrawingSize=new(hi.X()-lo.X(),hi.Y()-lo.Y(),hi.Z()-lo.Z());
     }

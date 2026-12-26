@@ -14,7 +14,7 @@ partial class GLView {
         var depth=new Vector3(sn*ce,cs*ce,se);
         return (right,down,depth,factor);
     }
-    public void Solid(RenderMesh model,double yaw,double elevation,double zoom,PointF pan,int selected,int hover=0,RenderMesh camera=null,int highlightSide=0){
+    public void Solid(RenderMesh model,double yaw,double elevation,double zoom,PointF pan,int selected,int hover=0,RenderMesh camera=null,int highlightSide=0,string highlightBody=null){
         camera??=model;
         var (right,down,depth,factor)=Basis(camera,yaw,elevation,zoom);
         void Vertex(Vector3 point){
@@ -35,7 +35,8 @@ partial class GLView {
             float diffuse=Math.Max(0,Vector3.Dot(n,light));
             float spec=MathF.Pow(MathF.Max(0,Vector3.Dot(n,Vector3.Normalize(depth+light))),20);
             int value=(int)((f.Wall?72:120)+80*diffuse+25*spec);
-            if(selected>0&&f.BendId==selected)glColor3ub((byte)(value/4),(byte)(value-26),(byte)(value/2+142));
+            if(highlightBody!=null&&f.BodyKey==highlightBody)glColor3ub(44,(byte)(118+diffuse*55),245);
+            else if(selected>0&&f.BendId==selected)glColor3ub((byte)(value/4),(byte)(value-26),(byte)(value/2+142));
             else if(hover>0&&f.BendId==hover)glColor3ub(101,188,253);
             else if(model is PartBody){
                 int shade=(int)(146+73*diffuse+23*spec+10*n.Z);

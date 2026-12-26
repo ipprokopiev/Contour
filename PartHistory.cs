@@ -10,7 +10,7 @@ partial class Contour {
             var a=plane.World(edge.A);var b=plane.World(edge.B);
             yield return new(s.Id,edge.Key,a,(b-a).Cross(plane.N).Unit());
         }
-        if(!s.Cut)yield return new(s.Id,"start",plane.Origin,plane.N);
+        if(!s.Inward)yield return new(s.Id,"start",plane.Origin,plane.N);
     }
     static bool Matches(Support support,SketchPlane f)=>Math.Abs(support.Normal.Dot(f.N))>1-1e-8&&
         Math.Abs(f.Distance(support.Origin))<.0001;
@@ -18,8 +18,12 @@ partial class Contour {
         var s=sources.Where(x=>Matches(x,plane)).OrderBy(x=>x.Key=="start").FirstOrDefault();
         return s==null?null:new(s.Id,s.Key,Math.Sign(s.Normal.Dot(plane.N)));
     }
-    FaceLink SelectedLink(SketchPlane plane)=>Locate(body.Resolved.Where(s=>!s.Suppressed)
-        .SelectMany(s=>Supports(s,Profiles(s))),plane);
+    FaceLink SelectedLink(SketchPlane plane){
+        var key=body.Planes[picked-1].BodyKey;
+        var link=Locate(body.Resolved.Where(s=>body.Origins[key].Contains(s.Id))
+            .SelectMany(s=>Supports(s,Profiles(s))),plane);
+        return link==null?null:link with{BodyKey=key};
+    }
 
     static PartStep Attach(PartStep s,PartBody result,List<Support> sources){
         var f=s.Plane;
@@ -28,7 +32,8 @@ partial class Contour {
         if(link==null)return s;
         var support=sources.FirstOrDefault(x=>x.Id==link.Source&&x.Key==link.Key);
         if(support==null)throw new InvalidOperationException($"Липсва опорното лице от операция D{link.Source}.");
-        var candidates=result.Planes.Where(p=>Matches(support,p.Plane)&&p.Plane.N.Dot(support.Normal)*link.Sign>0)
+        var candidates=result.Planes.Where(p=>(link.BodyKey==null||p.BodyKey==link.BodyKey)&&
+            Matches(support,p.Plane)&&p.Plane.N.Dot(support.Normal)*link.Sign>0)
             .OrderBy(p=>(FaceFrame(p,out _,out _).Origin-f.Origin).Length()).ToArray();
         if(candidates.Length==0)throw new InvalidOperationException($"Опорното лице от D{link.Source} вече не съществува.");
         var basis=FaceFrame(candidates[0],out double w,out double h);
@@ -40,7 +45,10 @@ partial class Contour {
         var values=DimensionValues(parameters??Part?.Parameters??[]);
         int i=0,sourceId=0;
         try{
-            foreach(var input in steps){
+            var all=steps.ToArray();
+            List<(PartStep Step,List<List<Segment>> Paths)> batch=[];
+            for(int pos=0;pos<all.Length;pos++){
+                var input=all[pos];
                 i++;
                 sourceId=input.SketchSource;
                 var s=input.Id==0?input with{Id=i}:input;
@@ -59,9 +67,10 @@ partial class Contour {
                         throw new InvalidOperationException("Проходният изрез изисква основа и посока.");
                     // Bound the farthest projection of the current stock on the cut axis.
                     var n=s.Plane.N*Math.Sign(s.Depth);
-                    var center=result.Center;var ext=result.Extent;
-                    double reach=(new P3(center.X,center.Y,center.Z)-s.Plane.Origin).Dot(n)
-                        +.5*(Math.Abs(n.X)*ext.X+Math.Abs(n.Y)*ext.Y+Math.Abs(n.Z)*ext.Z);
+                    var box=new OCC.Core.Bnd.Bnd_Box();
+                    result.IncludeBounds(ref box,s.TargetBodies);
+                    var lo=box.CornerMin();var hi=box.CornerMax();
+                    double reach=(new P3(n.X>=0?hi.X():lo.X(),n.Y>=0?hi.Y():lo.Y(),n.Z>=0?hi.Z():lo.Z())-s.Plane.Origin).Dot(n);
                     s=s with{Depth=Math.Sign(s.Depth)*Math.Max(.01,Math.Ceiling(reach*100)/100+.01)};
                     values["D"+s.Id]=-s.Depth;
                 }
@@ -69,8 +78,13 @@ partial class Contour {
                    Math.Abs(s.Plane.U.Length()-1)>.000001||Math.Abs(s.Plane.V.Length()-1)>.000001||
                    Math.Abs(s.Plane.U.Dot(s.Plane.V))>.000001)throw new InvalidOperationException("Невалидни размери на скицата.");
                 var paths=Profiles(s);
-                result.Apply(s,paths);
-                result.Finish();
+                batch.Add((s,paths));
+                if(s.Batch==0||pos+1==all.Length||all[pos+1].Batch!=s.Batch||
+                    all[pos+1].Suppressed){
+                    result.Apply(batch);
+                    result.Finish();
+                    batch.Clear();
+                }
                 sources.AddRange(Supports(s,paths));
                 result.Resolved.Add(s);
             }

@@ -294,6 +294,7 @@ partial class Contour:Form {
     view.Focus();PanelFields();view.Invalidate();
  }
  void PanelFields(){
+    hotBody=null;
     RefreshHeader();right.SuspendLayout();Clear(right);right.AutoScrollPosition=Point.Empty;
     if(extension!=null)ExtensionInspector();
     else if(pull!=null)PullInspector();

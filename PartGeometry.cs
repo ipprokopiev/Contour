@@ -13,7 +13,10 @@ readonly record struct P3(double X,double Y,double Z){
     public P3 Unit()=>this*(1/Length());
     public Vector3 Float()=>new((float)X,(float)Y,(float)Z);
 }
-record FaceLink(int Source,string Key,int Sign,double Offset=0,double AngleX=0,double AngleY=0);
+record FaceLink(int Source,string Key,int Sign,double Offset=0,double AngleX=0,double AngleY=0){
+    [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)]
+    public string BodyKey{get;init;}
+}
 record SketchPlane(string Name,P3 Origin,P3 U,P3 V,FaceLink Link=null){
     [JsonIgnore] public P3 N=>U.Cross(V);
     public P3 World(double x,double y)=>Origin+U*x+V*y;
@@ -26,7 +29,17 @@ record SketchPlane(string Name,P3 Origin,P3 U,P3 V,FaceLink Link=null){
         return new(name,u*(-w/2)+v*(-h/2),u,v);
     }
 }
+[JsonConverter(typeof(JsonStringEnumConverter<BodyMode>))]
+enum BodyMode { Auto,New,Join,Cut,Intersect }
 record PartStep(SketchPlane Plane,double Width,double Height,List<Item> Items,double Depth,bool Cut,Item Frame){
+    [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingDefault)]
+    public BodyMode Operation{get;init;}
+    [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)]
+    public string[] TargetBodies{get;init;}
+    [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingDefault)]
+    public int Batch{get;init;}
+    [JsonIgnore] public BodyMode Mode=>Cut?BodyMode.Cut:Operation;
+    [JsonIgnore] public bool Inward=>Mode is BodyMode.Cut or BodyMode.Intersect;
     // Reused contours track their original sketch even after history reordering.
     [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingDefault)]
     public int SketchSource{get;init;}
@@ -52,7 +65,7 @@ class PartState {
 }
 
 sealed partial class PartBody:RenderMesh {
-    public record Surface(SketchPlane Plane,PathsD Loops);
+    public record Surface(SketchPlane Plane,PathsD Loops,string BodyKey=null);
     public List<Surface> Planes=[];
     public List<PartStep> Resolved=[];
     public double Volume;

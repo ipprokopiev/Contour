@@ -53,7 +53,7 @@ partial class Contour {
         doc.w=w;doc.h=h;doc.list=edit?.Items.Select(o=>new Item(o)).ToList()??[];
         doc.extra.Clear();doc.locked=false;
         if(edit!=null)foreach(var (k,v) in edit.Frame)if(k!="w"&&k!="h")doc.extra[k]=JsonSerializer.SerializeToElement(v);
-        RestorePart();requestedCut=copy?null:edit?.Cut??intent;Choose(0);Fit();
+        RestorePart();requestedCut=copy?null:edit?.Inward??intent;Choose(0);Fit();
     }
     static SketchPlane FaceFrame(PartBody.Surface face,out double w,out double h){
         var n=face.Plane.N;
@@ -112,17 +112,17 @@ partial class Contour {
         var next=PreviewProfile(cut,depth);
         Push();FinishSketch(next);
     }
-    PartBody PreviewProfile(bool cut,double depth,bool through=false){
-        if(Reusing)return PreviewSaved(cut,depth,through);
+    PartBody PreviewProfile(bool cut,double depth,bool through=false,BodyMode mode=BodyMode.Auto,string[] targets=null){
+        if(Reusing)return PreviewSaved(cut,depth,through,mode,targets);
         if(doc.list.Count==0&&StepCount>0)
             throw new InvalidOperationException("Начертайте затворена фигура върху равнината.");
         var all=Part.Steps.ToList();
         var step=new PartStep(Part.Draft,doc.w,doc.h,doc.list,depth,cut,doc.Fields()){
-            Id=Part.NextId,Through=through,Regions=Part.SelectedRegions};
+            Id=Part.NextId,Through=through,Regions=Part.SelectedRegions,Operation=mode,TargetBodies=targets};
         if(Part.Editing){
             var old=all[StepCount];
             var expressions=new Dictionary<string,string>(old.Expressions);
-            if(through||cut!=old.Cut)expressions.Remove("depth");
+            if(through||step.Inward!=old.Inward)expressions.Remove("depth");
             // Explicit sketch edits replace only the expressions they touch.
             void Changed(string key,double a,double b){if(Math.Abs(a-b)>1e-8)expressions.Remove(key);}
             Changed("depth",old.Depth,depth);Changed("w",old.Width,doc.w);Changed("h",old.Height,doc.h);

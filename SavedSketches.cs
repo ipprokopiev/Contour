@@ -57,14 +57,17 @@ partial class Contour {
         }
         return -1;
     }
-    PartBody PreviewSaved(bool cut,double depth,bool through){
+    PartBody PreviewSaved(bool cut,double depth,bool through,BodyMode mode=BodyMode.Auto,string[] targets=null){
         var steps=Part.Steps.ToList();
         int nextId=Part.NextId;
-        foreach(var group in ChosenAreas().GroupBy(a=>a.Source.Id)){
+        var groups=ChosenAreas().GroupBy(a=>a.Source.Id).ToArray();
+        foreach(var group in groups){
             var source=group.First().Source;
             steps.Add(new PartStep(source.Plane,source.Width,source.Height,source.Items,
-                cut?depth*CutSense(source):depth,cut,source.Frame){
+                cut||mode==BodyMode.Intersect?depth*CutSense(source):depth,cut,source.Frame){
                 Id=nextId++,SketchSource=source.Id,Through=through,
+                Operation=mode,TargetBodies=targets,
+                Batch=groups.Length>1&&(mode is BodyMode.Intersect or BodyMode.Join||targets!=null)?Part.NextId:0,
                 Regions=group.Select(a=>a.Profile).ToArray()
             });
         }

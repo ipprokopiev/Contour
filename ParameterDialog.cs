@@ -37,7 +37,7 @@ partial class Contour {
                 inputs.Add((key,fn));
                 grid.Rows.Add(label,old.Expressions.GetValueOrDefault(key,ExactSize(fn(old))),Num(fn(old)));
             }
-            Add("depth",old.Through?"Проходен изрез":"Дълбочина",s=>s.Cut?-s.Depth:s.Depth);
+            Add("depth",old.Through?"Проходен изрез":"Дълбочина",s=>s.Inward?-s.Depth:s.Depth);
             if(old.SketchSource!=0){
                 hint.Text=$"Контурите следват скица D{old.SketchSource}. Променете размерите им в изходната скица.";
             }else if(old.Plane.Link==null){

@@ -28,7 +28,7 @@ partial class Contour {
         if(activeStep>=0)OperationActions();
         else if(picked>0){
             FaceFrame(body.Planes[picked-1],out var w,out var h);
-            right.Controls.Add(Caption("Избрано лице",220));
+            right.Controls.Add(Caption("Избрано лице   ·   Тяло "+body.Planes[picked-1].BodyKey,220));
             PartNote($"{Num(w)} × {Num(h)} мм",30);
             right.Controls.Add(ActionButton("Нова скица","\uE70F",220,()=>StartSketch(null),true));
             right.Controls.Add(ActionButton("Отмести / наклони","\uE809",220,CustomPlane,false,false));
@@ -37,12 +37,13 @@ partial class Contour {
             right.Controls.Add(ActionButton("Покажи скиците","\uE7B3",218,()=>ShowSketches(),false,false));
         }
         right.Controls.Add(Rule(216));
+        if(body.Bodies.Count>1)BodyList();
         right.Controls.Add(Caption($"История   ·   {StepCount}",220,32));
         for(int j=0;j<Part.Steps.Count;j++){
             int i=j;var s=Part.Steps[i];
-            var row=ActionButton($"D{s.Id}   {OperationName(s)}",s.Suppressed?"\uE769":s.Cut?"\uE74B":"\uE74A",220,()=>SelectOperation(i));
+            var row=ActionButton($"D{s.Id}   {OperationName(s)}",s.Suppressed?"\uE769":s.Inward?"\uE74B":"\uE74A",220,()=>SelectOperation(i));
             row.Height=52;row.Chosen=i==activeStep;row.Name="step"+i;
-            row.Detail=s.Suppressed?"Потисната":(s.Through?"Проходен":$"{Num(s.Cut?-s.Depth:s.Depth)} мм")+"   ·   "+
+            row.Detail=s.Suppressed?"Потисната":(s.Through?"Проходен":$"{Num(s.Inward?-s.Depth:s.Depth)} мм")+"   ·   "+
                 (s.SketchSource!=0?$"скица D{s.SketchSource}":s.Plane.Link is {} l?$"върху D{l.Source}":s.Plane.Name);
             row.Margin=new Padding(1,1,1,1);right.Controls.Add(row);
         }
@@ -74,14 +75,14 @@ partial class Contour {
     void DrawPart(){
         cubeFaces.Clear();cubeHome=Rectangle.Empty;
         if(body.Planes.Count==0&&pull==null&&!SelectingRegions){view.Grid(0,0);DrawPlanes();return;}
-        var shown=pull?.Result??(pullTimer.Enabled?pull?.LastValid:null)??body;
+        var shown=hotBody!=null?body:pull?.Result??(pullTimer.Enabled?pull?.LastValid:null)??body;
         if(shown.Faces.Count==0&&!SelectingRegions&&pull==null){
             view.LabelAt("Проверете скицата и дълбочината",view.Width/2,view.Height/2,Color.White,warning);return;
         }
         var camera=SelectingRegions?regionView.Camera:pull?.Camera??shown;
         var (r,d,depth,factor)=view.Basis(camera,yaw,elevation,modelZoom);
         DrawFloor(camera,r,d,factor);
-        if(shown.Faces.Count>0)view.Solid(shown,yaw,elevation,modelZoom,modelPan,picked,SelectingRegions?0:over,camera);
+        if(shown.Faces.Count>0)view.Solid(shown,yaw,elevation,modelZoom,modelPan,picked,SelectingRegions?0:over,camera,highlightBody:hotBody);
         if(SelectingRegions)DrawRegions();
         if(pull!=null)DrawPull(pull);
         DrawCube(r,d,depth);

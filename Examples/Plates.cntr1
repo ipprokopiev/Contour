@@ -1,0 +1,150 @@
+{
+  "part": {
+    "Steps": [
+      {
+        "Plane": {
+          "Name": "XY",
+          "Origin": {
+            "X": -50,
+            "Y": -30,
+            "Z": 0
+          },
+          "U": {
+            "X": 1,
+            "Y": 0,
+            "Z": 0
+          },
+          "V": {
+            "X": 0,
+            "Y": 1,
+            "Z": 0
+          },
+          "Link": null
+        },
+        "Width": 100,
+        "Height": 60,
+        "Items": [],
+        "Depth": 10,
+        "Cut": false,
+        "Frame": {
+          "w": 100,
+          "h": 60
+        },
+        "Operation": "New",
+        "Id": 1,
+        "Name": null,
+        "Suppressed": false,
+        "Expressions": {}
+      },
+      {
+        "Plane": {
+          "Name": "Лице",
+          "Origin": {
+            "X": -50,
+            "Y": -30,
+            "Z": 10
+          },
+          "U": {
+            "X": 1,
+            "Y": 0,
+            "Z": 0
+          },
+          "V": {
+            "X": 0,
+            "Y": 1,
+            "Z": 0
+          },
+          "Link": { "Source": 1, "Key": "end", "Sign": 1, "BodyKey": "1" }
+        },
+        "Width": 100,
+        "Height": 60,
+        "Items": [{ "t": 4, "x": 0, "y": 0, "w": 100, "h": 60, "uid": 1 }],
+        "Depth": 10,
+        "Cut": false,
+        "Frame": {
+          "w": 100,
+          "h": 60
+        },
+        "Operation": "New",
+        "Id": 2,
+        "Name": null,
+        "Suppressed": false,
+        "Expressions": {}
+      },
+      {
+        "Plane": {
+          "Name": "\u041B\u0438\u0446\u0435",
+          "Origin": {
+            "X": -50,
+            "Y": -30,
+            "Z": 20
+          },
+          "U": {
+            "X": 1,
+            "Y": 0,
+            "Z": 0
+          },
+          "V": {
+            "X": 0,
+            "Y": 1,
+            "Z": 0
+          },
+          "Link": {
+            "Source": 2,
+            "Key": "end",
+            "Sign": 1,
+            "Offset": 0,
+            "AngleX": 0,
+            "AngleY": 0,
+            "BodyKey": "2"
+          }
+        },
+        "Width": 100,
+        "Height": 60,
+        "Items": [
+          {
+            "t": 1,
+            "x": 28,
+            "y": 30,
+            "d": 20,
+            "uid": 1
+          },
+          {
+            "t": 1,
+            "x": 72,
+            "y": 30,
+            "d": 20,
+            "uid": 2
+          }
+        ],
+        "Depth": -10.01,
+        "Cut": true,
+        "Frame": {
+          "w": 100,
+          "h": 60
+        },
+        "Operation": "Cut",
+        "TargetBodies": [
+          "2"
+        ],
+        "Regions": [
+          "1.1",
+          "1.2"
+        ],
+        "Through": true,
+        "Id": 3,
+        "Name": null,
+        "Suppressed": false,
+        "Expressions": {}
+      }
+    ],
+    "Draft": null,
+    "Editing": false,
+    "EditIndex": -1,
+    "Parameters": {},
+    "NextId": 4
+  },
+  "w": 100,
+  "h": 60,
+  "list": []
+}

@@ -1,0 +1,93 @@
+using System.Text.Json;
+using Item=System.Collections.Generic.Dictionary<string,double>;
+
+partial class Contour {
+    static PartStep Plate(double z,int id)=>Block(0) with{
+        Id=id,Depth=10,Operation=BodyMode.New,
+        Plane=Block(0).Plane with{Origin=new(-50,-30,z)}
+    };
+    static Sheet TwoPlates()=>new(){w=100,h=60,part=new(){Steps=[Plate(0,1),Plate(10,2)],NextId=3}};
+    void TestBodiesUI(){
+        doc=TwoPlates();history.Clear();redo.Clear();Open();Fit();view.Refresh();
+        picked=body.Planes.FindIndex(f=>f.Plane.N.Z>.99&&f.BodyKey=="2")+1;
+        OnFace();doc.list=[new(){{"t",1},{"x",28},{"y",30},{"d",20}},new(){{"t",1},{"x",72},{"y",30},{"d",20}}];
+        CompleteSketch();SelectVisibleAreas();StartFeature(true);view.Refresh();
+        pull.ThroughButton.PerformClick();
+        CheckVolume(pull.Result,120000-4000*Math.PI);
+        pull.BodyButtons["1"].PerformClick();
+        if(!pull.BodyButtons["2"].Chosen||pull.BodyButtons["1"].Chosen||pull.Value>10.1)
+            throw new Exception("Targeted through cut");
+        CheckVolume(pull.Result,120000-2000*Math.PI);
+        pull.BodyButtons["2"].PerformClick();
+        if(pull.Apply.Enabled||pull.Result!=null)throw new Exception("No targets selected");
+        pull.BodyButtons["2"].PerformClick();
+        pull.Modes[BodyMode.New].PerformClick();
+        if(pull.Result.Bodies.Count!=4||pull.BodyButtons.Count!=0)throw new Exception("New bodies");
+        pull.Modes[BodyMode.Join].PerformClick();
+        if(pull.Result.Bodies.Count!=2||pull.Result.Volume<=120000)throw new Exception("Join selected plate");
+        pull.Modes[BodyMode.Intersect].PerformClick();view.Refresh();
+        CheckVolume(pull.Result,60000+2000*Math.PI);
+        pull.Modes[BodyMode.Cut].PerformClick();pull.ThroughButton.PerformClick();
+        ClosePull(true);view.Refresh();
+        if(Part.Steps.Last().TargetBodies.Single()!="2"||body.Bodies.Count!=2)throw new Exception("Store targets");
+        Undo();CheckVolume(body,120000);
+        Redo();CheckVolume(body,120000-2000*Math.PI);
+        var saved=JsonSerializer.Deserialize<Sheet>(JsonSerializer.Serialize(doc));
+        doc=saved;Open();Fit();view.Refresh();
+        CheckVolume(body,120000-2000*Math.PI);
+        var last=Part.Steps.Last();
+        BeginSketch(last.Plane,last.Width,last.Height,last);
+        CompleteSketch();StartFeature(true);
+        if(pull.TargetKeys.Single()!="2"||!pull.Through)throw new Exception("Edit targets");
+        ClosePull(false);
+    }
+    void TestBodies(){
+        doc=JsonSerializer.Deserialize<Sheet>(File.ReadAllText("Examples/Plates.cntr1"));
+        var example=BuildPart(Part.Steps);
+        CheckVolume(example,120000-2000*Math.PI);
+        var resized=example.Resolved.ToList();
+        resized[1]=resized[1] with{Depth=15};
+        var taller=BuildPart(resized);
+        CheckVolume(taller,150000-3000*Math.PI);
+        if(Math.Abs(taller.Bodies["1"]-60000)>.001||taller.Resolved[2].Plane.Link.BodyKey!="2")
+            throw new Exception("Resize selected plate");
+        doc=TwoPlates();
+        var a=Plate(0,1);var b=Plate(10,2);
+        var plates=BuildPart([a,b],measure:true);
+        CheckVolume(plates,120000);
+        if(plates.Bodies.Count!=2||plates.Planes.Count!=12||Math.Abs(plates.DrawingSize.Z-20)>.001)
+            throw new Exception("Separate touching plates");
+        Item rect=new(){{"t",4},{"x",40},{"y",20},{"w",20},{"h",20}};
+        var tool=Plate(-5,3) with{Depth=30,Items=[rect],Operation=BodyMode.Cut,Cut=true,TargetBodies=["2"]};
+        var one=BuildPart([a,b,tool]);
+        CheckVolume(one,116000);
+        if(Math.Abs(one.Bodies["1"]-60000)>.001||!one.Affected[3].SetEquals(["2"]))
+            throw new Exception("Cut target");
+        var saved=JsonSerializer.Deserialize<List<PartStep>>(JsonSerializer.Serialize(one.Resolved));
+        CheckVolume(BuildPart(saved),116000);
+        CheckVolume(BuildPart([b,a,tool]),116000);
+        CheckVolume(BuildPart([a,b,tool with{TargetBodies=null}]),112000);
+        var common=tool with{Operation=BodyMode.Intersect,Cut=false};
+        CheckVolume(BuildPart([a,b,common]),64000);
+        CheckVolume(BuildPart([a,b,common with{TargetBodies=null}]),8000);
+        var join=tool with{Operation=BodyMode.Join,Cut=false,TargetBodies=null};
+        var fused=BuildPart([a,b,join]);
+        CheckVolume(fused,124000);
+        if(fused.Bodies.Count!=1||!fused.Affected[3].SetEquals(["1","2"]))throw new Exception("Join targets");
+        CheckVolume(BuildPart([a,b,join with{TargetBodies=["1"]}]),128000);
+        CheckVolume(BuildPart([a,b,join with{Operation=BodyMode.New}]),132000);
+        var split=BuildPart([a,tool with{TargetBodies=null,Items=[new(rect){["y"]=-1,["h"]=62}]}]);
+        CheckVolume(split,48000);
+        if(split.Bodies.Count!=2)throw new Exception("Split body");
+        var pair=Plate(0,1) with{Items=[new(rect){["x"]=5},new(rect){["x"]=75}]};
+        var both=BuildPart([pair]);
+        if(both.Bodies.Count!=2)throw new Exception("Two new bodies");
+        var group=common with{TargetBodies=null,Batch=3};
+        CheckVolume(BuildPart([a,b,group,group with{Id=4,Items=[new(rect){["x"]=5}]}]),16000);
+        foreach(var invalid in new[]{tool with{TargetBodies=[]},tool with{TargetBodies=["missing"]},
+            join with{Plane=Plate(50,1).Plane},common with{Plane=Plate(50,1).Plane}}){
+            try{BuildPart([a,b,invalid]);throw new Exception("Accepted invalid targets");}
+            catch(InvalidOperationException){}
+        }
+    }
+}

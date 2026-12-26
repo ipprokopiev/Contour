@@ -3,11 +3,17 @@ using System.Globalization;
 
 partial class Contour {
     sealed class PullPreview(bool cut,double value){
-        public bool Cut=cut,Automatic;
+        public BodyMode Mode=cut?BodyMode.Cut:BodyMode.Auto;
+        public bool Cut=>Mode==BodyMode.Cut;
+        public bool InwardMode=>Cut||Mode==BodyMode.Intersect;
+        public bool Automatic;
+        public string[] TargetKeys;
+        public readonly Dictionary<BodyMode,SoftButton> Modes=[];
+        public readonly Dictionary<string,SoftButton> BodyButtons=[];
         public SketchArea[] Areas;
         public SketchArea Handle;
         public readonly Dictionary<int,int> Inward=[];
-        public int SenseFor(SketchArea a)=>Cut?Inward[a.Source?.Id??0]:1;
+        public int SenseFor(SketchArea a)=>InwardMode?Inward[a.Source?.Id??0]:1;
         public int Sense=>SenseFor(Handle);
         public readonly List<(SketchArea Area,PointF[][] Base,PointF[][] Cap)> Targets=[];
         public double Value=value,StartValue;
@@ -34,7 +40,7 @@ partial class Contour {
             RefreshPartTools();return;
         }
         var previous=Part.Editing?Part.Steps[StepCount]:null;
-        double initial=previous!=null&&previous.Cut==cut?(cut?-previous.Depth:previous.Depth):cut?10:20;
+        double initial=previous!=null&&previous.Inward==cut?(cut?-previous.Depth:previous.Depth):cut?10:20;
         RegionView regions;
         try{regions=regionView??BuildRegions();}
         catch(InvalidOperationException ex){status.Text="    "+ex.Message;return;}
@@ -45,6 +51,10 @@ partial class Contour {
             Areas=areas,Handle=first,Camera=regions.Camera,
             Automatic=grabbed!=null&&requestedCut==null&&StepCount>0,
             Through=grabbed==null&&cut&&previous?.Through==true};
+        if(previous!=null&&previous.Inward==cut){
+            pull.Mode=previous.Mode;
+            pull.TargetKeys=previous.TargetBodies;
+        }
         foreach(var source in areas.Select(a=>a.Source).DistinctBy(s=>s?.Id))
             pull.Inward[source?.Id??0]=-CutSense(source);
         inModel=true;over=0;requestedCut=cut;position.Text="";
@@ -61,12 +71,8 @@ partial class Contour {
     }
     void PullInspector(){
         var p=pull;
-        right.Controls.Add(Title(p.Cut?"Изрязване":"Изтегляне",220,16));
-        right.Controls.Add(Caption(Reusing?$"Скици   ·   {ChosenAreas().Select(a=>a.Source.Id).Distinct().Count()}":$"Скица   ·   {Part.Draft.Name}",216));
-        PartNote(SelectedKeys is {} keys?$"Избрани контури   ·   {keys.Length}":doc.list.Count==0?"Цялата рамка":$"Елементи в скицата   ·   {doc.list.Count}",31);
-        if(Reusing)PartNote("Размерът важи за всички избрани контури.",51);
-        right.Controls.Add(Rule(215));
-        right.Controls.Add(Caption("Дълбочина (мм)",218));
+        PullModes(p);
+        right.Controls.Add(Caption($"Дълбочина (мм)   ·   {p.Areas.Length} контур"+(p.Areas.Length==1?"":"а"),218));
         p.Field=new TextBox{Text=DepthText(p.Value)};
         p.Frame=new InputFrame(p.Field,"Дълбочина (мм)",214);
         right.Controls.Add(p.Frame);
@@ -83,6 +89,7 @@ partial class Contour {
                 p.Sync=true;p.Field.Text=DepthText(-value);p.Sync=false;UpdatePull();
             }
         },false,false));
+        p.ThroughButton=null;
         if(p.Cut){
             p.ThroughButton=ActionButton("През целия детайл","\uE74B",216,()=>{
                 p.Through=!p.Through;
@@ -93,7 +100,8 @@ partial class Contour {
             },false,false);
             right.Controls.Add(p.ThroughButton);
         }
-        p.Note=Caption("",214,Reusing?105:86);p.Note.Font=Ui(14);
+        PullBodies(p);RefreshTargets(p);
+        p.Note=Caption("",214,78);p.Note.Font=Ui(14);
         right.Controls.Add(p.Note);
         p.Apply=ActionButton("Приложи","\uE73E",216,()=>ClosePull(true),true);
         right.Controls.Add(p.Apply);
@@ -108,7 +116,8 @@ partial class Contour {
             p.Value=valid?value:0;
             if(!valid||Math.Abs(value)<.001)
                 throw new InvalidOperationException("Въведете число с абсолютна стойност поне 0,001 мм.");
-            p.Result=PreviewProfile(p.Cut,p.Cut?-value:value,p.Through);
+            p.Result=PreviewProfile(p.Cut,p.InwardMode?-value:value,p.Through,p.Mode,
+                p.Mode==BodyMode.New?null:p.TargetKeys);
             if(p.Through){
                 p.Value=p.Sense*PullDepth(p,p.Handle);
                 p.Sync=true;p.Field.Text=DepthText(p.Value);p.Sync=false;
@@ -116,11 +125,12 @@ partial class Contour {
             if(regionView==null&&p.LastValid==null)p.Camera=p.Result;
             p.LastValid=p.Result;
             var size=p.Result.Extent;
-            p.Note.Text=$"Габарити\n{Num(size.X)} × {Num(size.Y)} × {Num(size.Z)} мм\nОбем   {Num(p.Result.Volume/1000)} см³";
+            p.Note.Text=$"Тела   {p.Result.Bodies.Count}    ·    {Num(p.Result.Volume/1000)} см³\n{Num(size.X)} × {Num(size.Y)} × {Num(size.Z)} мм";
             p.Note.ForeColor=muted;
         }catch(InvalidOperationException ex){
             p.Note.Text=ex.Message;p.Note.ForeColor=warning;
         }
+        RefreshTargets(p);
         if(p.ThroughButton!=null){p.ThroughButton.Chosen=p.Through;p.ThroughButton.Invalidate();}
         p.Frame.ShowError(p.Result==null);p.Apply.Enabled=p.Result!=null;
         view.Invalidate();

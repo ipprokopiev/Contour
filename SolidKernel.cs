@@ -89,7 +89,6 @@ partial class Contour {
 }
 
 sealed partial class PartBody {
-    TopoDS_Shape solid;
     static gp_Pnt Point(P3 p)=>new(p.X,p.Y,p.Z);
     static TopoDS_Shape Extrusion(PartStep s,List<Segment> loop){
         using var wire=new BRepBuilderAPI_MakeWire();
@@ -200,26 +199,4 @@ sealed partial class PartBody {
             return shape;
         }catch{shape?.Dispose();throw;}
     }
-    public void Apply(PartStep s,List<List<Segment>> profiles){
-        if(profiles.Count==0||Math.Abs(s.Depth)<.001||s.Cut&&solid==null)
-            throw new InvalidOperationException("Необходим е затворен контур с валидна дълбочина и основа.");
-        var tool=Tool(s,profiles);
-        TopoDS_Shape next=null;
-        try{
-            next=solid==null?tool:Boolean(solid,tool,s.Cut);
-            using var check=new BRepCheck_Analyzer(next);
-            if(!check.IsValid())throw new InvalidOperationException("Полученото тяло е невалидно. Проверете за самопресичане.");
-            using var properties=new GProp_GProps();
-            BRepGProp.VolumeProperties(next,properties,1e-9);
-            double volume=properties.Mass();
-            if(!double.IsFinite(volume)||volume<1e-7)throw new InvalidOperationException("Не остава материал след операцията.");
-            if((volume-Volume)*(s.Cut?-1:1)<=1e-7)
-                throw new InvalidOperationException(s.Cut?"Изрезът не пресича материал. Проверете дълбочината и посоката.":"Изтеглянето не добавя материал.");
-            solid?.Dispose();solid=next;Volume=volume;
-        }finally{
-            if(!ReferenceEquals(tool,solid))tool.Dispose();
-            if(next!=null&&!ReferenceEquals(next,tool)&&!ReferenceEquals(next,solid))next.Dispose();
-        }
-    }
-    public void ReleaseSolid(){solid?.Dispose();solid=null;}
 }
