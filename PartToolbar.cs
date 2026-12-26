@@ -69,7 +69,7 @@ partial class Contour {
         if(pull!=null||reviewing||cut&&StepCount==0)return;
         if(inModel&&!SelectingRegions){StartSketch(cut);return;}
         if(SelectingRegions&&SelectedKeys.Length==0)return;
-        if(!inModel&&(doc.list.Count>1||Part.Editing&&Part.Steps[StepCount].Regions!=null)){
+        if(!inModel&&(doc.list.Count>1||StepCount==0&&doc.list.Count>0||Part.Editing&&Part.Steps[StepCount].Regions!=null)){
             requestedCut=cut;CompleteSketch();return;
         }
         view.Focus();requestedCut=cut;Extrude(cut);

@@ -63,12 +63,17 @@ partial class Contour {
         Vector3 min=new(float.PositiveInfinity),max=new(float.NegativeInfinity);
         void Include(Vector3 point){min=Vector3.Min(min,point);max=Vector3.Max(max,point);}
         if(body.Faces.Count>0){Include(body.Center-body.Extent/2);Include(body.Center+body.Extent/2);}
-        foreach(var step in sketches)
-        foreach(var (key,loops) in Partition(Profiles(step))){
-            var area=new SketchArea(key,loops,reuse?step:null);
-            if(area.Fill.Count==0)continue;
-            result.Areas.Add(area);
-            foreach(var point in loops.SelectMany(path=>path))Include(step.Plane.World(point).Float());
+        foreach(var step in sketches){
+            var paths=Profiles(step with{Regions=null});
+            bool first=reuse?step==Part.Steps.FirstOrDefault():StepCount==0;
+            if(step.Items.Count>0&&(first||step.Regions?.Any(ProfileKeys.IsFrame)==true))
+                paths.AddRange(Profiles(step with{Items=[],Regions=null}));
+            foreach(var (key,loops) in Partition(paths)){
+                var area=new SketchArea(key,loops,reuse?step:null);
+                if(area.Fill.Count==0)continue;
+                result.Areas.Add(area);
+                foreach(var point in loops.SelectMany(path=>path))Include(step.Plane.World(point).Float());
+            }
         }
         if(result.Areas.Count==0)throw new InvalidOperationException("Не е намерена затворена област.");
         result.Camera.Center=(min+max)/2;result.Camera.Extent=max-min;
@@ -77,9 +82,11 @@ partial class Contour {
     static IEnumerable<(string Key,PathsD Loops)> Partition(List<List<Segment>> paths){
         // Each cell is identified by the set of closed loops containing it.
         var cells=new Dictionary<string,PathsD>();
+        PathsD frame=null;
         foreach(var loop in paths.OrderBy(ProfileKeys.Loop,StringComparer.Ordinal)){
             string key=ProfileKeys.Loop(loop);
             PathsD shape=[OutlineForPicking(loop)];
+            if(key=="frame"){frame=shape;continue;}
             var remaining=shape;
             foreach(var (id,area) in cells.ToArray()){
                 var overlap=Clipper.Intersect(area,shape,FillRule.EvenOdd,6);
@@ -90,6 +97,11 @@ partial class Contour {
                 remaining=Clipper.Difference(remaining,area,FillRule.EvenOdd,6);
             }
             if(remaining.Count>0)cells[key]=remaining;
+        }
+        // Subtract the union of all occupied cells without changing their IDs.
+        if(frame!=null){
+            foreach(var area in cells.Values)frame=Clipper.Difference(frame,area,FillRule.EvenOdd,6);
+            if(frame.Count>0)cells["frame"]=frame;
         }
         foreach(var (key,loops) in cells){
             if(loops.Count==1){yield return (key,loops);continue;}
@@ -177,7 +189,10 @@ partial class Contour {
                 number=0;
             }
             if(!regionView.Visible(a))continue;
-            var row=ActionButton(a.Source!=null&&a.Source.Items.Count==0?"Цяла рамка":$"Контур {++number}",selected?"\uE73E":"\uE739",217,()=>ToggleArea(index));
+            string label=ProfileKeys.IsFrame(a.Profile)?
+                ((a.Source?.Items??doc.list).Count==0?"Цяла рамка":"Рамка без контурите"):$"Контур {++number}";
+            if(a.Profile.StartsWith("frame#"))label+=" "+(int.Parse(a.Profile[6..])+1);
+            var row=ActionButton(label,selected?"\uE73E":"\uE739",217,()=>ToggleArea(index));
             row.Chosen=selected;row.Name="region"+j;
             row.MouseEnter+=(_,_)=>{over=index+1;view.Invalidate();};
             row.MouseLeave+=(_,_)=>{over=0;view.Invalidate();};

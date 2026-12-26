@@ -104,6 +104,7 @@ partial class Contour {
     }
     void TestPartUI(){
         TestBodiesUI();
+        TestFrameSelection();
         TestRegionUI();
         TestSavedSketchUI();
         doc=new(){part=new()};history.Clear();Open();Fit();view.Refresh();
@@ -185,13 +186,35 @@ partial class Contour {
         try{ApplyHistory([Part.Steps[1]],Part.Parameters,0);}catch(InvalidOperationException){}
         if(JsonSerializer.Serialize(doc)!=before)throw new Exception("Rollback failed edit");
     }
+    void TestFrameSelection(){
+        doc=new(){part=new()};history.Clear();Open();Fit();
+        BeginSketch(SketchPlane.Principal(0,100,100),100,100);
+        doc.list=[CircleAt(12,13,10),CircleAt(86,11,10),CircleAt(12,90,10),CircleAt(88,90,10)];
+        addTool.PerformClick();view.Refresh();
+        if(!SelectingRegions||regionView.Areas.Count!=5)throw new Exception("Missing frame around circles");
+        int Hit(double x,double y)=>RegionHit(Point.Round(RegionPoint(new(x,y))))-1;
+        int frame=Hit(50,50),circle=Hit(12,13);
+        if(regionView.Areas[frame].Profile!="frame"||regionView.Areas[circle].Profile!="1.1")
+            throw new Exception("Frame and circle hit testing");
+        ToggleArea(frame);addTool.PerformClick();view.Refresh();
+        CheckVolume(pull.Result,(10000-100*Math.PI)*pull.Value);
+        if(pull.Result.Bodies.Count!=1)throw new Exception("Expected one perforated plate");
+        ClosePull(false);ToggleArea(circle);addTool.PerformClick();
+        CheckVolume(pull.Result,(10000-75*Math.PI)*pull.Value);
+        ClosePull(false);ToggleArea(circle);addTool.PerformClick();
+        var depth=pull.Value;ClosePull(true);
+        doc=JsonSerializer.Deserialize<Sheet>(JsonSerializer.Serialize(doc));Open();Fit();
+        CheckVolume(body,(10000-100*Math.PI)*depth);
+        ShowSketches();if(regionView.Areas.Count!=5)throw new Exception("Saved frame missing");
+        HideSketches();
+    }
     void TestRegionUI(){
         doc=new(){part=new()};history.Clear();Open();Fit();
         BeginSketch(Block(0).Plane,100,60);
         doc.list=[new(){{"t",4},{"x",10},{"y",10},{"w",80},{"h",40}},
             new(){{"t",1},{"x",50},{"y",30},{"d",10}}];
         finishTool.PerformClick();view.Refresh();
-        if(!SelectingRegions||addTool.Enabled||cutTool.Enabled||regionView.Areas.Count!=2||!view.Ready)
+        if(!SelectingRegions||addTool.Enabled||cutTool.Enabled||regionView.Areas.Count!=3||!view.Ready)
             throw new Exception("Finish sketch for selection");
         elevation=Math.PI/2;yaw=0;view.Refresh();
         var origin=Point.Round(RegionPoint(new(20,30)));

@@ -15,6 +15,7 @@ using Item=System.Collections.Generic.Dictionary<string,double>;
 
 record Segment(PointD A,PointD B,string Key,PointD? Arc=null);
 static class ProfileKeys {
+    public static bool IsFrame(string key)=>key=="frame"||key.StartsWith("frame#",StringComparison.Ordinal);
     // Stable across edits to dimensions, chamfers and fillets.
     public static string Loop(List<Segment> loop){
         if(loop.Count==0)throw new InvalidOperationException("Празен контур.");
@@ -87,6 +88,9 @@ partial class Contour {
             if(loop.Count<3)throw new InvalidOperationException("Контурът изисква поне три върха.");
             loop[^1]=loop[^1] with{B=loop[0].A};paths.Add(loop);
         }
+        // Keep legacy sketches unchanged unless the outer region was chosen.
+        if(s.Items.Count>0&&s.Regions?.Any(ProfileKeys.IsFrame)==true)
+            paths.AddRange(Profiles(s with{Items=[],Regions=null}));
         return paths;
     }
 }
@@ -175,6 +179,7 @@ sealed partial class PartBody {
                         var next=common.Shape();cell.Dispose();cell=next;
                     }
                     foreach(var (id,loop) in loops){
+                        if(id=="frame")continue;
                         if(ids.Contains(id)||ids.Any(k=>bounds[k].Disjoint(bounds[id])))continue;
                         using var other=Extrusion(s,loop);
                         var next=Boolean(cell,other,true);cell.Dispose();cell=next;
