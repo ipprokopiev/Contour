@@ -1,0 +1,158 @@
+using Item=System.Collections.Generic.Dictionary<string,double>;
+using System.Text.Json;
+
+partial class Contour{
+    const string MetalNote="Размерите са на плоския лист. Затворените фигури ще се изрежат. Правите линии остават помощни.";
+    void NewMetal(){
+        var values=Ask("Нов лист ламарина",["Ширина (мм)","Височина (мм)","Дебелина (мм)","Вътр. радиус (мм)"],
+            [500,300,1.5,2],v=>v.All(x=>x>0),MetalNote);
+        if(values==null||!CanReplaceSketch())return;
+        doc=new(){w=values[0],h=values[1],metal=new(){Thickness=values[2],Radius=values[3]}};
+        savedSketch=null;documentName="Нова ламарина";history.Clear();Open();Fit();
+    }
+    void ConvertToMetal(){
+        var values=Ask("От скица към ламарина",["Дебелина (мм)","Вътр. радиус (мм)"],[1.5,2],v=>v.All(x=>x>0),MetalNote);
+        if(values==null)return;
+        Push();doc.metal=new(){Thickness=values[0],Radius=values[1]};
+        foreach(var o in doc.list.Where(o=>TypeOf(o)==2)){
+            // Recognise full-width lines saved before the span field was introduced.
+            if(!FullFold(o)){
+                if(o["y"]==o["y2"]&&Math.Min(o["x"],o["x2"])==0&&Math.Max(o["x"],o["x2"])==doc.w)
+                    PlaceFold(o,true,o["y"]);
+                else if(o["x"]==o["x2"]&&Math.Min(o["y"],o["y2"])==0&&Math.Max(o["y"],o["y2"])==doc.h)
+                    PlaceFold(o,false,o["x"]);
+            }
+            if(o["a"]<0){o["direction"]=-1;o["a"]=-o["a"];}
+            o["bendRadius"]=values[1];
+        }
+        Choose(0);status.Text="    Ламарина   ·   Начертайте сгъвка или отворете 3D изглед.";
+    }
+    string MetalError(string key,double value){
+        if(doc.metal==null)return null;
+        return key switch{
+            "thickness" or "bendRadius" when value<=0=>"Въведете размер над 0 мм.",
+            "kFactor" when value<0||value>1=>"K-факторът е между 0 и 1.",
+            "a" when value<0||value>=180=>"Изберете ъгъл от 0° до под 180°.",
+            _=>null
+        };
+    }
+    Label bendInfo;
+    void UpdateBendInfo(){
+        if(bendInfo==null||bendInfo.IsDisposed||doc.metal==null||Selected==null||!FullFold(Selected))return;
+        double ba=Math.Abs(Selected["a"])*Math.PI/180*(Selected.GetValueOrDefault("bendRadius",doc.metal.Radius)+doc.metal.K*doc.metal.Thickness);
+        bendInfo.Text=$"Зона на огъване   {Num(ba)} мм";
+    }
+    void MetalControls(Item o,bool locked){
+        bendInfo=null;
+        if(doc.metal==null){
+            if(sel<0){
+                var convert=ActionButton("Към ламарина","\uE72A",220,ConvertToMetal,false,false);
+                convert.Enabled=!locked;
+                right.Controls.Add(convert);
+            }
+            return;
+        }
+        if(sel<0){
+            right.Controls.Add(new Label{Text="Радиусът е за нови сгъвки. K-факторът определя дължината на зоната на огъване.",
+                Width=219,Height=59,ForeColor=muted,Font=Ui(13)});
+            if(!inModel)right.Controls.Add(ActionButton("Добави сгъвка","\uE710",220,()=>Choose(2),true));
+            string note=FlatBox()!=null?"Ъглите се изрязват автоматично при пресичане на сгъвките.":"Затворените фигури са изрези. Правите линии са помощни.";
+            right.Controls.Add(new Label{Text=note,Width=220,Height=45,Font=Ui(13),ForeColor=muted});
+        }else if(FullFold(o)){
+            right.Controls.Add(Caption("Посока на огъване",215));
+            var buttons=new Surface{Width=220,Height=40};
+            for(int j=0;j<2;j++){
+                int sign=j==0?1:-1;
+                var b=Btn(sign>0?"↑  Нагоре":"↓  Надолу",()=>{
+                    if(Locked(o)||BendSign(o)==sign)return;
+                    Push();o["direction"]=sign;Choose(0,sel);
+                },108);
+                b.Left=j*111;b.Enabled=!locked;b.Chosen=BendSign(o)==sign;
+                buttons.Controls.Add(b);
+            }
+            right.Controls.Add(buttons);
+            bendInfo=Caption("",220);right.Controls.Add(bendInfo);UpdateBendInfo();
+        }
+    }
+
+    void TestMetal(){
+        doc=new(){w=300,h=180,metal=new(){Thickness=2,Radius=3,K=.4}};
+        history.Clear();Open();Fit();view.Refresh();
+        var plate=BuildMetal();
+        if(Math.Abs(plate.FlatArea-54000)>.01||plate.Extent.Z!=2)throw new Exception("Sheet thickness");
+        var first=Make(2,new(100,30));
+        var second=Make(2,new(100,150));
+        doc.list.AddRange([first,second]);
+        var profile=BuildMetal();
+        double ba=Math.PI*3.8/2;
+        if(Math.Abs(profile.Allowance-2*ba)>.0001||Math.Abs(profile.Extent.Y-(120-ba+10))>.001||
+           Math.Abs(profile.Extent.Z-(30-ba/2+5))>.001)throw new Exception("Bent channel");
+        if(profile.Map(0,100,0).Z<=profile.Map(90,100,0).Z||
+           profile.Map(180,100,0).Z<=profile.Map(90,100,0).Z)throw new Exception("Bend direction");
+        second["direction"]=-1;
+        if(BuildMetal().Map(180,100,0).Z>=profile.Map(90,100,0).Z)throw new Exception("Reverse bend");
+        second["direction"]=1;
+        doc.list.Add(Make(1,new(40,90)));
+        doc.list.Add(Make(3,new(150,90)));
+        if(BuildMetal().FlatArea>=53700)throw new Exception("Through cuts");
+        Choose(0,0);SwitchMetalView(true);view.Refresh();
+        if(!inModel||!view.Ready||model==null)throw new Exception("Metal rendering: "+metalError);
+        PlaceFold(second,false,110);view.Refresh();
+        if(model==null||metalError!=null)throw new Exception("Crossed folds: "+metalError);
+        PlaceFold(first,false,110);view.Refresh();
+        if(model!=null)throw new Exception("Coincident folds");
+        PlaceFold(first,false,40);view.Refresh();
+        if(model==null||!view.Ready)throw new Exception("Vertical bends");
+        SwitchMetalView(false);view.Refresh();
+        if(inModel||JsonSerializer.Deserialize<Sheet>(JsonSerializer.Serialize(doc)).metal.Thickness!=2)
+            throw new Exception("Metal persistence");
+        TestBox();
+    }
+
+    void TestBox(){
+        doc=new(){w=300,h=230,metal=new(){Thickness=2,Radius=3,K=.4}};
+        Open();Fit();view.Refresh();
+        Point At(int x,int y)=>Point.Round(ScreenPt(x,y));
+        foreach(var (start,stop,key,reverse) in new[]{
+            (At(150,230),At(150,185),"y",true),(At(0,115),At(45,115),"x",false),
+            (At(300,115),At(255,115),"x",true),(At(150,0),At(150,45),"y",false)}){
+            Choose(2);PointerDown(start);PointerMove(stop);view.Refresh();view.Capture=false;
+            if(Selected==null||PositionKey(Selected)!=key||FromEnd(Selected)!=reverse)
+                throw new Exception("Box gesture");
+            MoveAxis(key,45);
+            if(BuildMetal().Extent.Z<46)throw new Exception("Partial box");
+        }
+        var saved=JsonSerializer.Serialize(doc);
+        doc=JsonSerializer.Deserialize<Sheet>(saved);Choose(0);view.Refresh();
+        var body=BuildMetal();
+        double width=3.8*Math.PI/2;
+        if(Math.Abs(body.Allowance-4*width)>.001||Math.Abs(body.Extent.X-(210-width+10))>.001||
+           Math.Abs(body.Extent.Y-(140-width+10))>.001||Math.Abs(body.Extent.Z-(45-width/2+5))>.001||
+           body.Faces.Where(f=>f.BendId>0).Select(f=>f.BendId).Distinct().Count()!=4)
+            throw new Exception("Box extent");
+        var blank=FlatBox().Boundary(SheetPath());
+        if(Math.Abs(Math.Abs(Clipper2Lib.Clipper.Area(blank))-body.FlatArea)>.01||
+           body.FlatArea>=doc.w*doc.h-4*40*40||body.FlatArea<=doc.w*doc.h-4*50*50)
+            throw new Exception("Box corner relief");
+        foreach(var fold in doc.list){
+            var ends=Geometry(fold);
+            double len=Math.Sqrt(Dist2(ends[0],ends[1]))/scale;
+            if(Math.Abs(len-(AlongX(fold)?210:140))>5)throw new Exception("Bend line crosses another flange");
+        }
+        var cut=Make(4,new(35,90));cut["w"]=60;cut["h"]=15;doc.list.Add(cut);
+        if(Math.Abs(BuildMetal().FlatArea-body.FlatArea+900)>.01)throw new Exception("Cut across box bend");
+        doc.list.Remove(cut);
+        SetValue(doc.Fields(),"h",250);
+        if(doc.list[0]["y"]!=205||doc.list[3]["y"]!=45||Math.Abs(BuildMetal().Extent.Y-body.Extent.Y-20)>.001)
+            throw new Exception("Resize box");
+        Undo();
+        if(JsonSerializer.Serialize(doc)!=saved)throw new Exception("Undo box resize");
+        doc.list[0]["direction"]=-1;
+        if(BuildMetal().Extent.Z<90)throw new Exception("Reverse box wall");
+        doc.list[0]["direction"]=1;
+        PlaceFold(doc.list[0],true,48);
+        SwitchMetalView(true);view.Refresh();
+        if(model!=null||metalError==null)throw new Exception("Overlapping bend zones");
+        SwitchMetalView(false);
+    }
+}

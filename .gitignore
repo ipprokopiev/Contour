@@ -1,0 +1,15 @@
+bin/
+obj/
+Contour-*.old
+Contour.next.exe
+*.exe
+*.log
+*.pfx
+*.pem
+*.key
+.env*
+.vs/
+*.user
+dist/
+*.tmp
+*.update.exe.old

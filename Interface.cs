@@ -1,0 +1,156 @@
+using System.Drawing.Drawing2D;
+
+class Surface:Panel {
+    public Surface(){DoubleBuffered=true;}
+}
+class SidePanel:FlowLayoutPanel {
+    public SidePanel(){DoubleBuffered=true;}
+}
+partial class Contour {
+    static readonly Color muted=Color.FromArgb(86,99,117),divider=Color.FromArgb(222,227,234),
+        secondary=Color.FromArgb(247,248,251),warning=Color.FromArgb(184,40,44);
+    static Font Ui(float size,bool strong=false)=>new(strong?"Segoe UI Semibold":"Segoe UI",size,FontStyle.Regular,GraphicsUnit.Pixel);
+    readonly SoftButton[] tools=new SoftButton[9];
+    readonly ToolTip help=new(){InitialDelay=450,ReshowDelay=150};
+    SoftButton undoButton;
+    Label zoomValue,position,documentTitle;
+    string documentName="Нова скица";
+    static SoftButton ActionButton(string text,string symbol,int width,Action run,bool primary=false,bool quiet=true){
+        var b=Btn(text,run,width);
+        b.Symbol=symbol;b.Font=Ui(14,true);b.Quiet=quiet&&!primary;
+        if(primary){b.BackColor=blue;b.ForeColor=Color.White;}
+        return b;
+    }
+    static Label Caption(string text,int w,int h=28)=>new(){Text=text,Width=w,Height=h,ForeColor=muted,Font=Ui(13,true),TextAlign=ContentAlignment.MiddleLeft};
+    static Panel Rule(int width)=>new(){Width=width,Height=1,BackColor=divider,Margin=new Padding(5,9,5,9)};
+    static Panel Header(){
+        var bar=new Surface{Dock=DockStyle.Top,Height=62,BackColor=Color.White};
+        bar.Paint+=(_,e)=>{
+            WelcomeArt.Brand(e.Graphics,20,13);
+            using var p=new Pen(divider);e.Graphics.DrawLine(p,0,bar.Height-1,bar.Width,bar.Height-1);
+        };
+        return bar;
+    }
+    void ShowHome(){
+        editor.Hide();home.SuspendLayout();Clear(home);home.BackColor=Color.FromArgb(244,247,251);
+        var menu=new Surface{Height=515,BackColor=home.BackColor};
+        var bar=Header();
+        var recent=RecentPanel();
+        var load=ActionButton("Отвори файл","\uE8E5",158,LoadFile,false,false);
+        help.SetToolTip(load,"Отвори скица  ·  Ctrl+O");
+        bar.Controls.Add(load);
+        void PlaceOpen()=>load.Location=new Point(bar.Width-load.Width-18,11);
+        bar.Resize+=(_,_)=>PlaceOpen();
+        AddUpdateControls(bar,load);
+        var heading=Title("Изберете режим",500,24);heading.Font=Ui(32,true);heading.Bounds=new Rectangle(4,0,440,53);
+        var resume=ActionButton("Продължи скицата","\uE72A",207,Open,true);
+        resume.Visible=started;
+        menu.Controls.AddRange([heading,resume]);
+        string[] modes=["2D скица","Ламарина","3D детайл","Сглобка"];
+        var cards=new SoftButton[4];
+        for(int i=0;i<4;i++){
+            var card=Btn(modes[i],i==1?NewMetal:New);card.Card=i;card.Enabled=i<2;
+            card.AccessibleName=i<2?"Нова "+modes[i]:modes[i]+" · Предстои";
+            cards[i]=card;menu.Controls.Add(card);
+        }
+        void LayoutMenu(){
+            int panelWidth=Math.Clamp(home.ClientSize.Width/4,240,312);
+            recent.Bounds=new Rectangle(home.ClientSize.Width-panelWidth,bar.Height,panelWidth,Math.Max(1,home.ClientSize.Height-bar.Height));
+            int available=home.ClientSize.Width-panelWidth;
+            int width=Math.Clamp(available-46,640,988);
+            int hero=Math.Clamp(home.ClientSize.Height-335,232,308);
+            int height=hero+194;
+            menu.Bounds=new Rectangle((available-width)/2,Math.Max(68,62+(home.Height-62-height)*2/5),width,height);
+            resume.Location=new Point(width-resume.Width-2,7);
+            cards[0].Bounds=new Rectangle(0,68,width,hero);
+            int cw=(width-24)/3;
+            for(int i=1;i<4;i++)cards[i].Bounds=new Rectangle((i-1)*(cw+12),hero+80,cw,110);
+        }
+        void ResizeHome(object sender,EventArgs args)=>LayoutMenu();
+        home.Resize+=ResizeHome;menu.Disposed+=(_,_)=>home.Resize-=ResizeHome;
+        home.Controls.AddRange([menu,bar,recent]);home.Show();home.ResumeLayout(true);
+        LayoutMenu();PlaceOpen();
+        if(started)resume.Focus();else cards[0].Focus();
+    }
+    void BuildEditor(){
+        var bar=Header();
+        var modes=ActionButton("Режими","\uE80F",110,ShowHome);
+        modes.Location=new Point(169,11);
+        documentTitle=Title(documentName,240);documentTitle.Font=Ui(15,true);documentTitle.AutoEllipsis=true;
+        documentTitle.TextAlign=ContentAlignment.MiddleCenter;
+        undoButton=ActionButton("Отмени","\uE7A7",107,Undo);
+        var fit=ActionButton("Цял лист","\uE9A6",112,Fit);
+        var save=ActionButton("Запази","\uE74E",119,Save,true);
+        help.SetToolTip(fit,"Побери целия лист  ·  Home");help.SetToolTip(save,"Запази файл  ·  Ctrl+S");
+        help.SetToolTip(undoButton,"Отмени последното действие  ·  Ctrl+Z");
+        bar.Controls.AddRange([modes,documentTitle,undoButton,fit,save]);
+        flatButton=ActionButton("Разгъвка","",105,()=>SwitchMetalView(false));
+        modelButton=ActionButton("3D изглед","",105,()=>SwitchMetalView(true));
+        bar.Controls.AddRange([flatButton,modelButton]);
+        flatButton.Visible=modelButton.Visible=false;
+        bar.Paint+=(_,e)=>{using var p=new Pen(divider);e.Graphics.DrawLine(p,159,18,159,43);};
+        void LayoutBar(){
+            save.Location=new Point(bar.Width-137,11);fit.Location=new Point(save.Left-118,11);undoButton.Location=new Point(fit.Left-108,11);
+            int space=Math.Max(0,undoButton.Left-modes.Right-12);
+            int w=Math.Min(space,320);
+            documentTitle.Bounds=new Rectangle(Math.Max(modes.Right+6,Math.Min(undoButton.Left-w-6,(bar.Width-w)/2)),9,w,42);
+            flatButton.Location=new Point(documentTitle.Left+w/2-106,11);
+            modelButton.Location=new Point(flatButton.Right+2,11);
+        }
+        bar.Resize+=(_,_)=>LayoutBar();
+        var foot=new Surface{Dock=DockStyle.Bottom,Height=40,BackColor=Color.White};
+        status.Dock=DockStyle.Fill;status.AutoEllipsis=true;status.ForeColor=muted;status.Font=Ui(13);
+        position=Caption("",180,40);position.Dock=DockStyle.Right;position.TextAlign=ContentAlignment.MiddleCenter;
+        zoomValue=Caption("100 %",65,40);zoomValue.Dock=DockStyle.Right;zoomValue.TextAlign=ContentAlignment.MiddleCenter;zoomValue.ForeColor=navy;
+        SoftButton ZoomButton(int sign){
+            var b=ActionButton("",sign>0?"\uE710":"\uE738",42,()=>ZoomAt(new(view.Width/2,view.Height/2),sign*120));
+            b.Dock=DockStyle.Right;b.AccessibleName=sign>0?"Приближи":"Отдалечи";help.SetToolTip(b,b.AccessibleName);return b;
+        }
+        foot.Controls.AddRange([status,position,ZoomButton(-1),zoomValue,ZoomButton(1)]);
+        editor.Controls.AddRange([view,left,right,foot,bar]);Controls.AddRange([editor,home]);LayoutBar();
+        left.BackColor=secondary;
+        left.Controls.Add(Caption("  Инструменти",165,32));
+        string[] hints=["Изберете или преместете елемент.","Щракнете за отвор или влачете за диаметър.",
+            "Влачете от ръба навътре. Първото движение фиксира оста и ръба за измерване.","Влачете за дължина и ширина на прореза.",
+            "Влачете между два ъгъла. Синята точка прихваща връх или център на отвор.","Влачете от центъра. Броят страни се променя вдясно.",
+            "Влачете между началната и крайната точка.","Изберете един или няколко ъгъла за закръгляне.","Изберете един или няколко ъгъла за фаска."];
+        for(int j=0;j<names.Length;j++){
+            if(j is 1 or 7)left.Controls.Add(Rule(154));
+            int i=j;var b=Btn(names[i],()=>{if(inModel)SwitchMetalView(false);Choose(i);},169);tools[i]=b;
+            b.IconId=i;b.Quiet=true;b.Height=40;b.Margin=new Padding(1,1,1,1);
+            b.MouseMove+=(_,e)=>{if(i>0&&e.Button==MouseButtons.Left&&!b.ClientRectangle.Contains(e.Location))b.DoDragDrop(i,DragDropEffects.Copy);};
+            help.SetToolTip(b,hints[i]);left.Controls.Add(b);
+        }
+        view.MouseMove+=(_,e)=>{
+            if(inModel||scale<=0)return;
+            var p=World(e.Location);
+            position.Text=$"X {Num(p.X)}    Y {Num(p.Y)} мм";
+        };
+        view.MouseLeave+=(_,_)=>position.Text="";
+        FormClosed+=(_,_)=>help.Dispose();
+    }
+    void RefreshHeader(){
+        if(doc.metal==null)inModel=false;
+        flatButton.Visible=modelButton.Visible=doc.metal!=null;
+        documentTitle.Visible=doc.metal==null;
+        flatButton.Chosen=!inModel;modelButton.Chosen=inModel;
+        flatButton.Invalidate();modelButton.Invalidate();
+        undoButton.Enabled=history.Count>0;
+        documentTitle.Text=documentName;
+        zoomValue.Text=Num((inModel?modelZoom:zoom)*100)+" %";
+    }
+    void ElementList(){
+        right.Controls.Add(Rule(216));
+        var heading=Caption($" Елементи   ·   {doc.list.Count}",180,36);
+        right.Controls.Add(LockRow(heading,null));
+        if(doc.list.Count==0){
+            right.Controls.Add(new Label{Text="Изберете инструмент отляво и го поставете върху листа.",Font=Ui(14),ForeColor=muted,Width=218,Height=62,Padding=new Padding(4,4,0,0)});
+        }
+        for(int j=0;j<doc.list.Count;j++){
+            int i=j,t=(int)doc.list[i]["t"];
+            var row=Btn(names[t]+" "+(i+1),()=>Choose(0,i),180);
+            row.Chosen=i==sel;row.Quiet=true;row.IconId=t;row.Height=36;row.Margin=new Padding(2,0,2,0);
+            right.Controls.Add(LockRow(row,i));
+        }
+    }
+}

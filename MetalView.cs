@@ -1,0 +1,114 @@
+using System.Numerics;
+using System.Runtime.InteropServices;
+using System.Text.Json;
+
+partial class GLView {
+    [DllImport(GL)] static extern void glVertex3f(float x,float y,float z);
+    [DllImport(GL)] static extern void glDisable(int capability);
+    [DllImport(GL)] static extern void glPolygonOffset(float factor,float units);
+    public void Solid(MetalModel model,double yaw,double elevation,double zoom,PointF pan,int selected){
+        float factor=(float)(zoom*Math.Min(Width-48,Height-48)/Math.Max(.001,model.Extent.Length())*1.1);
+        float cs=(float)Math.Cos(yaw),sn=(float)Math.Sin(yaw),ce=(float)Math.Cos(elevation),se=(float)Math.Sin(elevation);
+        var right=new Vector3(cs,-sn,0);
+        var down=new Vector3(sn*se,cs*se,-ce);
+        var depth=new Vector3(sn*ce,cs*ce,se);
+        void Vertex(Vector3 point){
+            var v=(point-model.Center)*factor;
+            glVertex3f(Width/2f+pan.X+Vector3.Dot(v,right),Height/2f+pan.Y+Vector3.Dot(v,down),Vector3.Dot(v,depth));
+        }
+        var light=Vector3.Normalize(depth*.5f+down*-.75f-right*.35f);
+        glLoadIdentity();glOrtho(0,Width,Height,0,-1000000,1000000);
+        glEnable(0x0B71);glClear(0x100); // depth
+        glEnable(0x8037);glPolygonOffset(1,2);
+        glBegin(4);
+        foreach(var f in model.Faces){
+            var n=Vector3.Cross(f.C-f.A,f.D-f.B);
+            if(n.LengthSquared()<1e-22f)continue;
+            n=Vector3.Normalize(n);
+            if(Vector3.Dot(n,depth)<0)n=-n;
+            float diffuse=Math.Max(0,Vector3.Dot(n,light));
+            float spec=MathF.Pow(MathF.Max(0,Vector3.Dot(n,Vector3.Normalize(depth+light))),20);
+            int value=(int)((f.Wall?72:120)+80*diffuse+25*spec);
+            if(selected>0&&f.BendId==selected)glColor3ub((byte)(value/4),(byte)(value-26),(byte)(value/2+142));
+            else glColor3ub((byte)(value-15),(byte)(value+6),(byte)(value+27));
+            Vertex(f.A);Vertex(f.B);Vertex(f.C);
+            Vertex(f.C);Vertex(f.D);Vertex(f.A);
+        }
+        glEnd();glDisable(0x8037);
+        glLineWidth(1.2f);glColor3ub(44,68,96);glBegin(1);
+        foreach(var (a,b) in model.Edges){Vertex(a);Vertex(b);}
+        glEnd();glDisable(0x0B71);
+        glLoadIdentity();glOrtho(0,Width,Height,0,-1,1);
+    }
+}
+
+partial class Contour {
+    const string ModelHint="    Ляв бутон за въртене   ·   Среден за преместване   ·   Esc за разгъвка";
+    bool inModel;
+    MouseButtons modelDrag;
+    Point lastModelPoint;
+    PointF modelPan;
+    double modelZoom=1,yaw=.55,elevation=.63;
+    string metalKey,metalError;
+    MetalModel model;
+    SoftButton flatButton,modelButton;
+    void SwitchMetalView(bool show){
+        if(doc.metal==null||show==inModel)return;
+        view.Focus();
+        if(show&&CornerMode&&corners.Count>0){
+            if(previewSize==null)return;
+            ApplyCorners();
+        }
+        inModel=show;rx=ry=Rectangle.Empty;preview=null;position.Text="";
+        if(show)FitModel();
+        Choose(0,sel);
+    }
+    void FitModel(){
+        modelPan=PointF.Empty;modelZoom=1;yaw=.55;elevation=.63;
+        zoomValue.Text="100 %";view.Invalidate();
+    }
+    void ZoomModel(Point p,int delta){
+        double next=Math.Clamp(modelZoom*Math.Pow(1.18,delta/120d),.08,60);
+        float change=(float)(1-next/modelZoom);
+        modelPan.X+=(p.X-view.Width/2f-modelPan.X)*change;
+        modelPan.Y+=(p.Y-view.Height/2f-modelPan.Y)*change;
+        modelZoom=next;zoomValue.Text=Num(modelZoom*100)+" %";view.Invalidate();
+    }
+    void ModelDown(MouseEventArgs e){
+        view.Focus();modelDrag=e.Button;lastModelPoint=e.Location;
+        view.Capture=true;view.Cursor=Cursors.SizeAll;
+    }
+    void ModelMove(MouseEventArgs e){
+        if(modelDrag==MouseButtons.None)return;
+        int dx=e.X-lastModelPoint.X,dy=e.Y-lastModelPoint.Y;
+        if(modelDrag==MouseButtons.Left){
+            yaw-=dx*.009;elevation+=dy*.009;
+        }else{modelPan.X+=dx;modelPan.Y+=dy;}
+        lastModelPoint=e.Location;view.Invalidate();
+    }
+    void DrawMetal(){
+        var key=JsonSerializer.Serialize(doc);
+        if(metalKey!=key){
+            metalKey=key;metalError=null;model=null;
+            try{model=BuildMetal();}
+            catch(InvalidOperationException ex){metalError=ex.Message;}
+            catch(Exception){metalError="Проверете размерите и контурите на детайла.";}
+        }
+        view.Grid(0,0);
+        if(model==null){
+            view.LabelAt("Проверете разгъвката",view.Width/2,view.Height/2-60,warning,Color.White);
+            int y=view.Height/2-18;string line="";
+            foreach(var word in metalError.Split(' ')){
+                if(TextRenderer.MeasureText(line+" "+word,view.Font).Width>view.Width-54){
+                    view.LabelAt(line,view.Width/2,y,Color.White,navy);line="";y+=32;
+                }
+                line+=(line.Length==0?"":" ")+word;
+            }
+            view.LabelAt(line,view.Width/2,y,Color.White,navy);return;
+        }
+        view.Solid(model,yaw,elevation,modelZoom,modelPan,sel+1);
+        var extent=model.Extent;
+        view.LabelAt($"Габарити   {Num(extent.X)} × {Num(extent.Y)} × {Num(extent.Z)} мм",
+            view.Width/2,view.Height-24,Color.White,navy);
+    }
+}
