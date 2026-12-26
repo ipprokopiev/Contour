@@ -3,10 +3,13 @@ using Clipper2Lib;
 using Item=System.Collections.Generic.Dictionary<string,double>;
 
 class MetalSettings {
+    public const double InitialBendRadius=2;
     public double Thickness{get;set;}=1.5;
-    public double Radius{get;set;}=2;
+    [System.Text.Json.Serialization.JsonPropertyName("Radius")]
+    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public double? LegacyRadius{get;set;}
     public double K{get;set;}=.4;
-    [System.Text.Json.Serialization.JsonIgnore] public bool Valid=>Thickness>0&&Radius>0&&K>=0&&K<=1;
+    [System.Text.Json.Serialization.JsonIgnore] public bool Valid=>Thickness>0&&K>=0&&K<=1;
 }
 
 class RenderMesh {
@@ -154,7 +157,7 @@ partial class Contour {
     static int BendSign(Item fold)=>fold.GetValueOrDefault("direction",1)<0?-1:1;
     MetalModel BuildMetal(){
         var m=doc.metal;
-        if(m==null||!m.Valid)throw new InvalidOperationException("Проверете дебелината, радиуса и K-фактора.");
+        if(m==null||!m.Valid)throw new InvalidOperationException("Проверете дебелината и K-фактора.");
         var (across,sides)=ActiveFolds();
         // Use the same outlines as the sketch at a fixed resolution in mm, independent of zoom.
         var camera=(ox,oy,scale);

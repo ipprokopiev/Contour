@@ -1,7 +1,6 @@
 {
   "metal": {
     "Thickness": 2,
-    "Radius": 3,
     "K": 0.4
   },
   "w": 300,

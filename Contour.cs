@@ -3,7 +3,7 @@ using System.Globalization;
 using System.Drawing.Drawing2D;
 using Item=System.Collections.Generic.Dictionary<string,double>;
 
-class Sheet {
+class Sheet : System.Text.Json.Serialization.IJsonOnDeserialized {
  [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
  public PartState part{get;set;}
  [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
@@ -14,9 +14,16 @@ class Sheet {
  public bool locked{get;set;}
  public List<Item> list{get;set;}=[];
  [System.Text.Json.Serialization.JsonExtensionData] public Dictionary<string,JsonElement> extra{get;set;}=[];
+ public void OnDeserialized(){
+    // Older files could store a common radius instead of a value on each bend.
+    double radius=metal?.LegacyRadius is >0?metal.LegacyRadius.Value:MetalSettings.InitialBendRadius;
+    foreach(var item in list??[])
+        if(item?.GetValueOrDefault("t")==2)item.TryAdd("bendRadius",radius);
+    if(metal!=null)metal.LegacyRadius=null;
+ }
  public Item Fields(){
     Item f=new(){{"w",w},{"h",h}};
-    if(metal!=null){f["thickness"]=metal.Thickness;f["bendRadius"]=metal.Radius;f["kFactor"]=metal.K;}
+    if(metal!=null){f["thickness"]=metal.Thickness;f["kFactor"]=metal.K;}
     foreach(var k in extra.Keys)if(k.Length==2&&k[0] is 'r' or 'c' or 'b' or 's'&&k[1] is >= '0' and <= '3')f[k]=extra[k].GetDouble();
     return f;
  }
@@ -72,7 +79,7 @@ partial class Contour:Form {
     Icon=new Icon(typeof(Contour),"Contour.Assets.Contour.ico");
     MinimumSize=new Size(960,620);Size=new Size(1320,840);StartPosition=FormStartPosition.CenterScreen;
     BuildEditor();
-    labels["thickness"]="Дебелина";labels["bendRadius"]="Вътр. радиус";labels["kFactor"]="K-фактор";
+    labels["thickness"]="Дебелина";labels["bendRadius"]="Вътрешен радиус";labels["kFactor"]="K-фактор";
     view.Render=()=>{Draw();DrawSnap();};
     view.MouseLeave+=(_,_)=>{SetHover(null);SetSnap(null);if(over!=0||cubeHover!=0){over=cubeHover=0;view.Invalidate();}};
     view.MouseWheel+=(_,e)=>ZoomAt(e.Location,e.Delta);
@@ -268,7 +275,7 @@ partial class Contour:Form {
     foreach(var key in o.Keys.Where(k=>labels.ContainsKey(k)||IsCornerKey(k))){
         if(FullFold(o)&&key!="a"&&key!="bendRadius"&&key!=PositionKey(o))continue;
         var row=new Surface{Width=220,Height=35};
-        var label=Title(FieldName(o,key),116,IsCornerKey(key)?9:10);label.Height=34;
+        var label=Title(FieldName(o,key),116,IsCornerKey(key)||key=="bendRadius"?9:10);label.Height=34;
         if(key=="x")label.ForeColor=Color.FromArgb(172,67,16);
         if(key=="y")label.ForeColor=sideB;
         var box=new TextBox{Text=Num(FieldValue(o,key)),ReadOnly=locked,ForeColor=locked?muted:navy};
@@ -308,6 +315,9 @@ partial class Contour:Form {
         box.Leave+=(_,_)=>{Apply();if(!error.IsDisposed)error.Visible=false;frame.ShowError(false);};
         box.KeyDown+=(_,e)=>{if(e.KeyCode==Keys.Enter){if(!frame.Error){Apply();view.Focus();}e.SuppressKeyPress=true;}};
         row.Controls.AddRange([label,frame]);right.Controls.Add(row);
+        if(key=="bendRadius")right.Controls.Add(new Label{
+            Text="Радиус на дъгата от вътрешната страна на сгъвката. По-голям радиус дава по-плавна извивка.",
+            Width=218,Height=76,ForeColor=muted,Font=Ui(13)});
     }
     right.Controls.Add(error);
     if(Part==null)MetalControls(o,locked);
@@ -342,7 +352,7 @@ partial class Contour:Form {
         var folds=doc.list.Where(FullFold).Select(f=>(f,offset:FoldOffset(f))).ToArray();
         doc.w=o["w"];doc.h=o["h"];
         if(doc.metal!=null){
-            doc.metal.Thickness=o["thickness"];doc.metal.K=o["kFactor"];doc.metal.Radius=o["bendRadius"];
+            doc.metal.Thickness=o["thickness"];doc.metal.K=o["kFactor"];
         }
         if(k is "w" or "h")foreach(var (fold,offset) in folds)PlaceFold(fold,AlongX(fold),FoldCoordinate(fold,offset));
         if(IsCornerKey(k))doc.extra[k]=JsonSerializer.SerializeToElement(v);
@@ -359,7 +369,7 @@ partial class Contour:Form {
     switch(t){
         case 1:o["d"]=s;break;
         case 2:PlaceFold(o,true,Math.Round(p.Y,2));o["a"]=90;
-            if(doc.metal!=null)o["bendRadius"]=doc.metal.Radius;
+            o["bendRadius"]=MetalSettings.InitialBendRadius;
             break;
         case 3:case 4:o["w"]=2*s;o["h"]=t==3?s/2:s;break;
         case 5:o["n"]=6;o["r"]=s;break;

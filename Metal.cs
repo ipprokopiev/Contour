@@ -2,18 +2,18 @@ using Item=System.Collections.Generic.Dictionary<string,double>;
 using System.Text.Json;
 
 partial class Contour{
-    const string MetalNote="Размерите са на плоския лист. Затворените фигури ще се изрежат. Правите линии остават помощни.";
+    const string MetalNote="Размерите са на плоския лист. Затворените фигури се изрязват. Вътрешният радиус се задава отделно за всяка сгъвка.";
     void NewMetal(){
-        var values=Ask("Нов лист ламарина",["Ширина (мм)","Височина (мм)","Дебелина (мм)","Вътр. радиус (мм)"],
-            [500,300,1.5,2],v=>v.All(x=>x>0),MetalNote);
+        var values=Ask("Нов лист ламарина",["Ширина (мм)","Височина (мм)","Дебелина (мм)"],
+            [500,300,1.5],v=>v.All(x=>x>0),MetalNote);
         if(values==null||!CanReplaceSketch())return;
-        doc=new(){w=values[0],h=values[1],metal=new(){Thickness=values[2],Radius=values[3]}};
+        doc=new(){w=values[0],h=values[1],metal=new(){Thickness=values[2]}};
         savedSketch=null;documentName="Нова ламарина";history.Clear();redo.Clear();Open();Fit();
     }
     void ConvertToMetal(){
-        var values=Ask("От скица към ламарина",["Дебелина (мм)","Вътр. радиус (мм)"],[1.5,2],v=>v.All(x=>x>0),MetalNote);
+        var values=Ask("От скица към ламарина",["Дебелина (мм)"],[1.5],v=>v[0]>0,MetalNote);
         if(values==null)return;
-        Push();doc.metal=new(){Thickness=values[0],Radius=values[1]};
+        Push();doc.metal=new(){Thickness=values[0]};
         foreach(var o in doc.list.Where(o=>TypeOf(o)==2)){
             // Recognise full-width lines saved before the span field was introduced.
             if(!FullFold(o)){
@@ -23,14 +23,15 @@ partial class Contour{
                     PlaceFold(o,false,o["x"]);
             }
             if(o["a"]<0){o["direction"]=-1;o["a"]=-o["a"];}
-            o["bendRadius"]=values[1];
+            o.TryAdd("bendRadius",MetalSettings.InitialBendRadius);
         }
         Choose(0);status.Text="    Ламарина   ·   Начертайте сгъвка или отворете 3D изглед.";
     }
     string MetalError(string key,double value){
+        if(key=="bendRadius"&&value<=0)return "Вътрешният радиус трябва да е над 0 мм.";
         if(doc.metal==null)return null;
         return key switch{
-            "thickness" or "bendRadius" when value<=0=>"Въведете размер над 0 мм.",
+            "thickness" when value<=0=>"Въведете размер над 0 мм.",
             "kFactor" when value<0||value>1=>"K-факторът е между 0 и 1.",
             "a" when value<0||value>=180=>"Изберете ъгъл от 0° до под 180°.",
             _=>null
@@ -39,7 +40,7 @@ partial class Contour{
     Label bendInfo;
     void UpdateBendInfo(){
         if(bendInfo==null||bendInfo.IsDisposed||doc.metal==null||Selected==null||!FullFold(Selected))return;
-        double ba=Math.Abs(Selected["a"])*Math.PI/180*(Selected.GetValueOrDefault("bendRadius",doc.metal.Radius)+doc.metal.K*doc.metal.Thickness);
+        double ba=Math.Abs(Selected["a"])*Math.PI/180*(Selected["bendRadius"]+doc.metal.K*doc.metal.Thickness);
         bendInfo.Text=$"Зона на огъване   {Num(ba)} мм";
     }
     void MetalControls(Item o,bool locked){
@@ -54,8 +55,8 @@ partial class Contour{
             return;
         }
         if(sel<0){
-            right.Controls.Add(new Label{Text="Радиусът е за нови сгъвки. K-факторът определя дължината на зоната на огъване.",
-                Width=219,Height=59,ForeColor=muted,Font=Ui(13)});
+            right.Controls.Add(new Label{Text="Изберете сгъвка, за да зададете вътрешния ѝ радиус. K-факторът влияе на дължината на зоната на огъване.",
+                Width=219,Height=92,ForeColor=muted,Font=Ui(13)});
             if(!inModel)right.Controls.Add(ActionButton("Добави сгъвка","\uE710",220,()=>Choose(2),true));
             string note=FlatBox()!=null?"Ъглите се изрязват автоматично при пресичане на сгъвките.":"Затворените фигури са изрези. Правите линии са помощни.";
             right.Controls.Add(new Label{Text=note,Width=220,Height=45,Font=Ui(13),ForeColor=muted});
@@ -77,13 +78,25 @@ partial class Contour{
     }
 
     void TestMetal(){
-        doc=new(){w=300,h=180,metal=new(){Thickness=2,Radius=3,K=.4}};
+        doc=new(){w=300,h=180,metal=new(){Thickness=2,K=.4}};
         history.Clear();Open();Fit();view.Refresh();
         var plate=BuildMetal();
         if(Math.Abs(plate.FlatArea-54000)>.01||plate.Extent.Z!=2)throw new Exception("Sheet thickness");
         var first=Make(2,new(100,30));
         var second=Make(2,new(100,150));
         doc.list.AddRange([first,second]);
+        if(doc.Fields().ContainsKey("bendRadius")||first["bendRadius"]!=2)throw new Exception("Sheet radius");
+        Choose(0,0);
+        var field=right.Controls.OfType<Surface>().SelectMany(row=>row.Controls.OfType<InputFrame>())
+            .Single(f=>f.Field.AccessibleName=="Вътрешен радиус").Field;
+        field.Focus();field.Text="4,5";view.Focus();
+        if(first["bendRadius"]!=4.5||second["bendRadius"]!=2||SetValue(first,"bendRadius",0)||
+           Math.Abs(BuildMetal().Allowance-Math.PI/2*(4.5+2+2*.8))>.0001)
+            throw new Exception("Independent fold radii");
+        Undo();if(doc.list[0]["bendRadius"]!=2)throw new Exception("Undo bend radius");
+        Redo();first=doc.list[0];second=doc.list[1];
+        if(first["bendRadius"]!=4.5||second["bendRadius"]!=2)throw new Exception("Redo bend radius");
+        first["bendRadius"]=second["bendRadius"]=3;
         var profile=BuildMetal();
         double ba=Math.PI*3.8/2;
         if(Math.Abs(profile.Allowance-2*ba)>.0001||Math.Abs(profile.Extent.Y-(120-ba+10))>.001||
@@ -111,7 +124,7 @@ partial class Contour{
     }
 
     void TestBox(){
-        doc=new(){w=300,h=230,metal=new(){Thickness=2,Radius=3,K=.4}};
+        doc=new(){w=300,h=230,metal=new(){Thickness=2,K=.4}};
         Open();Fit();view.Refresh();
         Point At(int x,int y)=>Point.Round(ScreenPt(x,y));
         foreach(var (start,stop,key,reverse) in new[]{
@@ -120,7 +133,7 @@ partial class Contour{
             Choose(2);PointerDown(start);PointerMove(stop);view.Refresh();view.Capture=false;
             if(Selected==null||PositionKey(Selected)!=key||FromEnd(Selected)!=reverse)
                 throw new Exception("Box gesture");
-            MoveAxis(key,45);
+            Selected["bendRadius"]=3;MoveAxis(key,45);
             if(BuildMetal().Extent.Z<46)throw new Exception("Partial box");
         }
         var saved=JsonSerializer.Serialize(doc);

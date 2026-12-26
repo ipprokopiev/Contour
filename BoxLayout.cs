@@ -95,7 +95,7 @@ partial class Contour {
             var o=doc.list[i];
             if(TypeOf(o)!=2||o["a"]==0||AwaitingAxis&&o==Selected)continue;
             if(!FullFold(o))throw new InvalidOperationException($"Сгъвка {i+1} е свободна линия. Заменете я със сгъвка по X или Y.");
-            var b=new Bend(o[PositionKey(o)],BendSign(o)*o["a"]*Math.PI/180,o.GetValueOrDefault("bendRadius",doc.metal.Radius),i+1);
+            var b=new Bend(o[PositionKey(o)],BendSign(o)*o["a"]*Math.PI/180,o["bendRadius"],i+1);
             if(!(Math.Abs(b.Angle)<Math.PI&&b.Radius>0))
                 throw new InvalidOperationException($"Сгъвка {b.Index} изисква радиус над 0 и ъгъл под 180°.");
             (AlongX(o)?across:sides).Add(b);

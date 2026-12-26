@@ -8,9 +8,14 @@ partial class Contour {
             throw new Exception("Unexpected sketch tools");
         if(app.updateButton.Right>app.home.Width-176||app.updateLabel.Right>app.updateButton.Left)
             throw new Exception("Update actions overlap");
-        app.doc=new(){w=300,h=230,metal=new(){Thickness=2,Radius=3,K=.4}};
+        var saved=JsonSerializer.Deserialize<Sheet>("""{"metal":{"Radius":4},"list":[{"t":2},{"t":2,"bendRadius":1.5}]}""");
+        var roundTrip=JsonSerializer.Serialize(saved);
+        if(roundTrip.Contains("\"Radius\"")||saved.list[0]["bendRadius"]!=4||saved.list[1]["bendRadius"]!=1.5)
+            throw new Exception("Legacy bend radius migration");
+        app.doc=new(){w=300,h=230,metal=new(){Thickness=2,K=.4}};
         foreach(var (along,reverse) in new[]{(true,true),(false,false),(true,false),(false,true)}){
             var fold=app.Make(2,new(0,0));
+            fold["bendRadius"]=3;
             fold["fromEnd"]=reverse?1:0;
             app.PlaceFold(fold,along,reverse?(along?230:300)-45:45);
             if(app.FoldOffset(fold)!=45)throw new Exception("Invalid edge reference");
