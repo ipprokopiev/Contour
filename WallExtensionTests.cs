@@ -55,7 +55,7 @@ partial class Contour {
         for(int i=1;i<=4;i++)At(i);
         var press=At(1);
         ModelDown(press);view.Refresh();
-        if(extension is not {Dragging:true})throw new Exception("Wall drag");
+        if(extension is not {Dragging:true}||pdfButton.Enabled)throw new Exception("Wall drag");
         var delta=extension.Axis*15;
         var move=new MouseEventArgs(MouseButtons.Left,1,press.X+(int)Math.Round(delta.X),press.Y+(int)Math.Round(delta.Y),0);
         ModelMove(move);EdgeUp(move);view.Refresh();
@@ -67,7 +67,7 @@ partial class Contour {
         if(extension!=null||doc.h!=300||history.Count!=0)throw new Exception("Cancel extension");
         ModelDown(press);EdgeUp(press);extension.Field.Text="12.5";
         ProcessCmdKey(ref message,Keys.Enter);view.Refresh();
-        if(extension!=null||doc.h!=312.5||history.Count!=1)throw new Exception("Apply extension");
+        if(extension!=null||doc.h!=312.5||history.Count!=1||!pdfButton.Enabled)throw new Exception("Apply extension");
         Undo();view.Refresh();
         if(doc.h!=300)throw new Exception("Undo wall");
         Redo();view.Refresh();

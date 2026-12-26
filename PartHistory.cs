@@ -34,7 +34,7 @@ partial class Contour {
         var basis=FaceFrame(candidates[0],out double w,out double h);
         return s with{Plane=basis with{Link=link},Width=w,Height=h};
     }
-    PartBody BuildPart(IEnumerable<PartStep> steps,Dictionary<string,string> parameters=null){
+    PartBody BuildPart(IEnumerable<PartStep> steps,Dictionary<string,string> parameters=null,bool measure=false){
         var result=new PartBody();
         var sources=new List<Support>();
         var values=DimensionValues(parameters??Part?.Parameters??[]);
@@ -66,6 +66,7 @@ partial class Contour {
                 sources.AddRange(Supports(s,paths));
                 result.Resolved.Add(s);
             }
+            if(measure)result.MeasureDrawing();
             return result;
         }catch(Exception e){
             var problem=e is InvalidOperationException?e.Message:"Проверете дали профилът е затворен и без пресичания.";

@@ -20,6 +20,7 @@
   <ItemGroup>
     <PackageReference Include="Clipper2" Version="1.5.4" />
     <PackageReference Include="NetOcc" Version="8.0.1.1" />
+    <PackageReference Include="PDFsharp-GDI" Version="[6.2.4]" />
     <EmbeddedResource Include="Licenses/*.txt" />
   </ItemGroup>
 </Project>

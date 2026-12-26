@@ -12,7 +12,7 @@ partial class Contour {
     static Font Ui(float size,bool strong=false)=>new(strong?"Segoe UI Semibold":"Segoe UI",size,FontStyle.Regular,GraphicsUnit.Pixel);
     readonly Dictionary<int,SoftButton> tools=new();
     readonly ToolTip help=new(){InitialDelay=450,ReshowDelay=150};
-    SoftButton undoButton,fitButton,saveButton,modesButton;
+    SoftButton undoButton,fitButton,saveButton,modesButton,pdfButton;
     Label zoomValue,position,documentTitle;
     string documentName="Нова скица";
     static SoftButton ActionButton(string text,string symbol,int width,Action run,bool primary=false,bool quiet=true){
@@ -81,9 +81,11 @@ partial class Contour {
         undoButton=ActionButton("Отмени","\uE7A7",107,Undo);
         var fit=fitButton=ActionButton("Цял лист","\uE9A6",112,Fit);
         var save=saveButton=ActionButton("Запази","\uE74E",119,Save,true);
+        pdfButton=ActionButton("PDF","\uE8A5",85,ExportDrawing);
+        help.SetToolTip(pdfButton,"Технически чертеж в PDF  ·  Ctrl+P");
         help.SetToolTip(fit,"Побери целия лист  ·  Home");help.SetToolTip(save,"Запази файл  ·  Ctrl+S");
         help.SetToolTip(undoButton,"Отмени последното действие  ·  Ctrl+Z");
-        bar.Controls.AddRange([modes,documentTitle,undoButton,fit,save]);
+        bar.Controls.AddRange([modes,documentTitle,undoButton,fit,save,pdfButton]);
         flatButton=ActionButton("Разгъвка","",105,()=>SwitchMetalView(false));
         modelButton=ActionButton("3D изглед","",105,()=>SwitchMetalView(true));
         bar.Controls.AddRange([flatButton,modelButton]);
@@ -91,12 +93,15 @@ partial class Contour {
         bar.Paint+=(_,e)=>{using var p=new Pen(divider);e.Graphics.DrawLine(p,159,18,159,43);};
         void LayoutBar(){
             save.Location=new Point(bar.Width-137,11);fit.Location=new Point(save.Left-118,11);undoButton.Location=new Point(fit.Left-108,11);
-            int space=Math.Max(0,undoButton.Left-modes.Right-12);
+            pdfButton.Location=new Point(undoButton.Left-86,11);
+            int limit=pdfButton.Visible?pdfButton.Left:undoButton.Left;
+            int space=Math.Max(0,limit-modes.Right-12);
             int w=Math.Min(space,320);
-            documentTitle.Bounds=new Rectangle(Math.Max(modes.Right+6,Math.Min(undoButton.Left-w-6,(bar.Width-w)/2)),9,w,42);
+            documentTitle.Bounds=new Rectangle(Math.Max(modes.Right+6,Math.Min(limit-w-6,(bar.Width-w)/2)),9,w,42);
             flatButton.Location=new Point(documentTitle.Left+w/2-106,11);
             modelButton.Location=new Point(flatButton.Right+2,11);
         }
+        pdfButton.VisibleChanged+=(_,_)=>LayoutBar();
         bar.Resize+=(_,_)=>LayoutBar();
         var foot=new Surface{Dock=DockStyle.Bottom,Height=40,BackColor=Color.White};
         status.Dock=DockStyle.Fill;status.AutoEllipsis=true;status.ForeColor=muted;status.Font=Ui(13);
@@ -143,6 +148,8 @@ partial class Contour {
         tools[2].Visible=Part==null;
         fitButton.Text=Part==null?"Цял лист":inModel?"Детайл":"Рамка";
         flatButton.Visible=modelButton.Visible=doc.metal!=null;
+        pdfButton.Visible=doc.metal!=null||Part!=null&&inModel;
+        pdfButton.Enabled=CanExportDrawing;
         documentTitle.Visible=doc.metal==null;
         flatButton.Chosen=!inModel;modelButton.Chosen=inModel;
         flatButton.Invalidate();modelButton.Invalidate();

@@ -246,6 +246,7 @@ partial class Contour:Form {
             return true;
         }
         if(k==(Keys.Control|Keys.S)){Save();return true;}
+        if(k==(Keys.Control|Keys.P)&&CanExportDrawing){ExportDrawing();return true;}
         if(k==(Keys.Control|Keys.Y)){Redo();return true;}
         if(CornerMode&&k==Keys.Enter){ApplyCorners();return true;}
     if(k==(Keys.Control|Keys.Z)){
