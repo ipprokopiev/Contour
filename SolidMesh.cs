@@ -10,7 +10,9 @@ using OCC.Core.TopLoc;
 using OCC.Core.TopoDS;
 
 sealed partial class PartBody {
+    public readonly List<(int Start,int End,JointAnchor Anchor)> JointFaces=[];
     public void Finish(){
+        JointFaces.Clear();
         Faces.Clear();Edges.Clear();Planes.Clear();
         Vector3 min=new(float.PositiveInfinity),max=new(float.NegativeInfinity);
         foreach(var (key,solid) in solids)MeshPiece(key,solid,ref min,ref max);
@@ -43,6 +45,7 @@ sealed partial class PartBody {
                 var u=Math.Abs(n.Z)>1-1e-12?new P3(Math.Sign(n.Z),0,0):n.Cross(new(0,0,1)).Unit();
                 plane=new("Лице",nodes[1],u,n.Cross(u).Unit());
             }
+            int start=Faces.Count;
             PathsD triangles=[];
             Dictionary<(int,int),Vector3> boundary=[];
             void Side(int a,int b,Vector3 normal){
@@ -64,6 +67,17 @@ sealed partial class PartBody {
                 var loops=Clipper.Union(triangles,new PathsD(),FillRule.NonZero,6);
                 if(loops.Count==0)throw new InvalidOperationException("Лице с нулева площ.");
                 Planes.Add(new(plane,loops,bodyKey));
+                if(Faces.Count>start)JointFaces.Add((start,Faces.Count,JointAnchor.Flat(Faces,start,Faces.Count,plane.N)));
+            }else if(surface.GetType()==GeomAbs_SurfaceType.GeomAbs_Cylinder&&Faces.Count>start){
+                var cylinder=surface.Cylinder();
+                var axis=cylinder.Axis();
+                var d=axis.Direction();var p=axis.Location();
+                P3 n=new(d.X(),d.Y(),d.Z()),origin=new(p.X(),p.Y(),p.Z());
+                double low=double.PositiveInfinity,high=double.NegativeInfinity;
+                for(int k=1;k<nodes.Length;k++){
+                    double t=(nodes[k]-origin).Dot(n);low=Math.Min(low,t);high=Math.Max(high,t);
+                }
+                JointFaces.Add((start,Faces.Count,new(origin+n*((low+high)*.5),n,cylinder.Radius())));
             }
             foreach(var ((i,j),normal) in boundary){
                 var a=nodes[i].Float();var b=nodes[j].Float();

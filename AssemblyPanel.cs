@@ -41,6 +41,7 @@ partial class Contour {
         finally{UseWaitCursor=false;}
     }
     void AssemblyPanel(){
+        if(jointMode!=null){JointPanel();return;}
         right.Controls.Add(Title($"Сглобка   ·   {Parts.Count}",218,15));
         void Button(string text,Action run,bool primary=false)=>right.Controls.Add(ActionButton(text,"",216,run,primary,false));
         Button("Добави детайл…",AddComponents,true);
@@ -61,8 +62,11 @@ partial class Contour {
             if(c.Parent>0){
                 string[] dirs=["център","+X","+Y","+Z"];
                 var axis=dirs[Math.Abs(c.Direction)].Replace("+",c.Direction<0?"−":"+");
-                PartNote($"Към №{c.Parent}   ·   {axis}   ·   {Num(c.Gap)} мм",36);
-                Button("Освободи връзката",()=>Change(c with{Parent=0,Direction=0,Gap=0}));
+                if(c.Joint is {} joint){
+                    PartNote($"{(joint.Target.Radius>0?"Съосност":"Лица")} към №{c.Parent}\n{Num(c.Gap)} мм   ·   {Num(joint.Twist)}°",51);
+                    Button("Редактирай връзката",()=>BeginJoint(c));
+                }else PartNote($"Към №{c.Parent}   ·   {axis}   ·   {Num(c.Gap)} мм",36);
+                Button("Освободи връзката",()=>Change(c with{Parent=0,Direction=0,Gap=0,Joint=null}));
             }else{
                 if(!c.Fixed)Button("Премести / завърти…",()=>{
                     var a=Ask("Положение на детайла",["Център X (мм)","Център Y (мм)","Център Z (мм)","Около X (°)","Около Y (°)","Около Z (°)"],
@@ -72,6 +76,7 @@ partial class Contour {
                 Button(c.Fixed?"Отключи":"Фиксирай",()=>Change(c with{Fixed=!c.Fixed}));
             }
             if(!c.Fixed&&index>0){
+                if(!c.Hidden)Button("Лица и оси…",()=>BeginJoint(null),true);
                 SoftButton link=null;
                 link=ActionButton(c.Parent>0?"Промени връзката":"Свържи с детайл…","",216,()=>{
                     var menu=new ContextMenuStrip();
@@ -83,7 +88,7 @@ partial class Contour {
                             row.DropDownItems.Add(title,null,(_,_)=>{
                                 double[] gap=dir==0?[0]:Ask("Връзка по габарити",["Отстояние (мм)"],[c.Gap],a=>Math.Abs(a[0])<=1e7,
                                     "При 0 габаритите се допират. Центровете се подравняват по другите две оси.");
-                                if(gap!=null)Change(c with{Parent=parent,Direction=dir,Gap=gap[0]});
+                                if(gap!=null)Change(c with{Parent=parent,Direction=dir,Gap=gap[0],Joint=null});
                             });
                         }
                     }

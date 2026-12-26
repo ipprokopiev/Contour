@@ -231,6 +231,12 @@ partial class Contour:Form {
  protected override bool ProcessCmdKey(ref Message m,Keys k){
     if(!editor.Visible&&k==(Keys.Control|Keys.O)){LoadFile();return true;}
     if(editor.Visible){
+        if(jointMode!=null){
+            if(k==Keys.Escape){EndJoint(false);return true;}
+            if(k==Keys.Enter){EndJoint(true);return true;}
+            if(k==Keys.Home){FitModel();return true;}
+            return k.HasFlag(Keys.Control)||base.ProcessCmdKey(ref m,k);
+        }
         if(rim!=null){
             if(k==Keys.Escape){EndRims(false);return true;}
             if(k==Keys.Enter){EndRims(true);return true;}

@@ -2,7 +2,10 @@ using System.Numerics;
 using System.Runtime.CompilerServices;
 
 record Component(string Name,Sheet Source,P3 Center=default,P3 Rotation=default,
-    bool Fixed=false,bool Hidden=false,int Parent=0,int Direction=0,double Gap=0);
+    bool Fixed=false,bool Hidden=false,int Parent=0,int Direction=0,double Gap=0){
+    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public Joint Joint{get;init;}
+}
 
 partial class Contour {
     List<Component> Parts=>Part?.Components;
@@ -17,7 +20,7 @@ partial class Contour {
             throw new InvalidOperationException("Изберете завършен 3D детайл или ламарина.");
         }finally{doc=previous;}
     });
-    static Matrix4x4 Orientation(P3 a){
+    internal static Matrix4x4 Orientation(P3 a){
         const double k=Math.PI/180;
         return Matrix4x4.CreateRotationX((float)(a.X*k))*Matrix4x4.CreateRotationY((float)(a.Y*k))*
             Matrix4x4.CreateRotationZ((float)(a.Z*k));
@@ -40,6 +43,7 @@ partial class Contour {
         var items=state.Components;
         var result=new PartBody{MeshOnly=true};
         List<P3> sizes=[];
+        List<Vector3> midpoints=[];
         Vector3 lo=new(float.PositiveInfinity),hi=new(float.NegativeInfinity);
         for(int i=0;i<items.Count;i++){
             var c=items[i];
@@ -47,9 +51,22 @@ partial class Contour {
                 !double.IsFinite(c.Gap)||!double.IsFinite(c.Rotation.Length()))
                 throw new InvalidDataException("Невалидна връзка между детайли.");
             var mesh=ComponentMesh(c.Source);
+            if(c.Joint is {} joint){
+                if(c.Parent==0||!joint.Valid)throw new InvalidDataException("Невалидна интелигентна връзка.");
+                c=c with{Rotation=joint.Angles(items[c.Parent-1].Rotation)};
+            }
             var rotation=Orientation(c.Rotation);
             var size=Dimensions(mesh,rotation,out var midpoint);sizes.Add(size);
-            if(c.Parent>0){
+            midpoints.Add(midpoint);
+            if(c.Joint is {} link){
+                int j=c.Parent-1;
+                var parent=items[j];
+                var target=Vector3.Transform(link.Target.Point.Float()-ComponentMesh(parent.Source).Center,Orientation(parent.Rotation))-midpoints[j];
+                var delta=Vector3.Transform(link.Moving.Point.Float()-mesh.Center,rotation)-midpoint;
+                var normal=Vector3.TransformNormal(link.Target.Normal.Float(),Orientation(parent.Rotation));
+                var centerPoint=target-delta+normal*(float)c.Gap;
+                items[i]=c=c with{Center=parent.Center+new P3(centerPoint.X,centerPoint.Y,centerPoint.Z)};
+            }else if(c.Parent>0){
                 int j=c.Parent-1;
                 var distance=(size+sizes[j])*.5+new P3(c.Gap,c.Gap,c.Gap);
                 P3 offset=Math.Abs(c.Direction) switch{
