@@ -19,6 +19,23 @@ partial class Contour {
         CheckVolume(body,Math.PI*180000);
         Undo();CheckVolume(body,Math.PI*270000);
         doc=TwoPlates();history.Clear();redo.Clear();Open();Fit();view.Refresh();
+        var beforeBrowsing=JsonSerializer.Serialize(doc);
+        yaw=0;elevation=Math.PI/2;
+        var centerPixel=new Point(view.Width/2,view.Height/2);
+        if(body.Planes[PartHit(centerPixel)-1].BodyKey!="2")throw new Exception("Top plate");
+        SetBodyVisibility("1",true);view.Refresh();
+        var visible=BrowserMesh(body);
+        if(visible.Faces.Count==0||visible.Faces.Any(f=>f.BodyKey!="1")||visible.Edges.Count*2!=body.Edges.Count||
+            body.Planes[PartHit(centerPixel)-1].BodyKey!="1")throw new Exception("Isolated plate");
+        SetBodyVisibility(null,true);
+        ToggleSketch(Part.Steps[0]);view.Refresh();
+        if(!visibleSketches.ContainsKey(1))throw new Exception("Sketch eye");
+        ToggleSketch(Part.Steps[0]);
+        ((SoftButton)right.Controls["groupИстория"]).PerformClick();
+        if(right.Controls["step0"]!=null)throw new Exception("Collapse history");
+        ((SoftButton)right.Controls["groupИстория"]).PerformClick();
+        if(right.Controls["step0"]==null||JsonSerializer.Serialize(doc)!=beforeBrowsing)throw new Exception("Browser changed model");
+        Fit();
         foreach(var kind in new[]{"Shell","Mirror","Linear","Circular"}){
             if(kind=="Shell")picked=body.Planes.FindIndex(f=>f.Plane.N.Z>.99&&f.BodyKey=="2")+1;
             StartForm(kind);view.Refresh();

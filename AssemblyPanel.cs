@@ -121,13 +121,22 @@ partial class Contour {
             });
         }
         right.Controls.Add(Rule(216));
-        right.Controls.Add(Caption("Детайли",216));
+        if(!BrowserGroup("Детайли",Parts.Count))return;
+        if(Parts.Any(c=>c.Hidden))right.Controls.Add(ActionButton("Покажи всички","\uE7B3",216,()=>SetComponentVisibility(0)));
         for(int i=0;i<Parts.Count;i++){
             int id=i+1;var item=Parts[i];
-            var row=ActionButton($"{id}   {item.Name}","",216,()=>SelectComponent(id));
+            void Rename()=>RenameItem(item.Name,name=>{
+                var next=Parts.ToList();next[id-1]=item with{Name=name};CommitAssembly(next,id);
+            });
+            var row=BrowserButton($"{id}   {item.Name}",()=>SelectComponent(id),Rename);
+            BrowserMenu(row,("Преименувай",Rename),("Изолирай",()=>SetComponentVisibility(id)),(item.Hidden?"Покажи":"Скрий",()=>SetComponentVisibility(id,true)));
             row.Height=50;row.Chosen=picked==id;
             row.Detail=item.Hidden?"Скрит":item.Fixed?"Фиксиран":item.Parent>0?$"Свързан с №{item.Parent}":"Свободен";
-            help.SetToolTip(row,item.Name);right.Controls.Add(row);
+            right.Controls.Add(row);
         }
+    }
+    void SetComponentVisibility(int id,bool toggle=false){
+        var next=Parts.Select((c,i)=>c with{Hidden=toggle?(i+1==id?!c.Hidden:c.Hidden):id!=0&&i+1!=id}).ToList();
+        CommitAssembly(next,id);
     }
 }

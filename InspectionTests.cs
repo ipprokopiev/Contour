@@ -80,5 +80,9 @@ partial class Contour {
         StartInspection(InspectKind.Properties);
         if(Math.Abs(inspection.Result.Value-36800)>.001||!inspection.Result.Detail.Contains("240"))throw new Exception("Assembly totals");
         EndInspection();
+        SetComponentVisibility(2);
+        if(!Parts[0].Hidden||Parts[1].Hidden||body.Faces.Any(f=>f.BendId!=2))throw new Exception("Isolate component");
+        SetComponentVisibility(0);
+        if(Parts.Any(c=>c.Hidden))throw new Exception("Show components");
     }
 }

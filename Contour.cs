@@ -368,6 +368,7 @@ partial class Contour:Form {
     view.Focus();PanelFields();view.Invalidate();
  }
  void PanelFields(){
+    if(browserSource!=body)ResetBrowser();
     hotBody=null;
     RefreshHeader();right.SuspendLayout();Clear(right);right.AutoScrollPosition=Point.Empty;
     if(inspection!=null)InspectionPanel();

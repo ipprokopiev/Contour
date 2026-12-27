@@ -28,7 +28,7 @@ partial class Contour {
         eye.ForeColor=muted;
         eye.AccessibleName=visible?$"Скрий скица D{id}":$"Покажи скица D{id}";
         help.SetToolTip(eye,eye.AccessibleName);
-        var group=ActionButton($"Скица D{id}","",177,()=>{
+        var group=ActionButton(BrowserName("S"+id,$"Скица D{id}"),"",177,()=>{
             regionView.Hidden.Remove(id);
             var keys=SelectedKeys.ToHashSet();
             foreach(var area in areas){

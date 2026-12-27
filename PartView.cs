@@ -15,7 +15,8 @@ partial class Contour {
             right.Controls.Add(ActionButton("Изометрия","",216,FitModel));
             return;
         }
-        right.Controls.Add(Title("3D детайл",220,15));
+        if(choosingPlane||Part.Steps.Count==0)right.Controls.Add(Title("3D детайл",220,15));
+        else if(!BrowserGroup("3D детайл"))return;
         if(choosingPlane||Part.Steps.Count==0){
             right.Controls.Add(Caption(requestedCut switch{true=>"Изрязване",false=>"Изтегляне",null=>"Нова скица"},220));
             PartNote(body.Planes.Count==0?"Изберете равнина от изгледа или от списъка.":"Щракнете върху плоско лице на детайла или изберете основна равнина.",78);
@@ -45,11 +46,13 @@ partial class Contour {
             if(Part.Steps.Any(s=>s.Import==null))right.Controls.Add(ActionButton("Покажи скиците","\uE7B3",218,()=>ShowSketches(),false,false));
         }
         right.Controls.Add(Rule(216));
-        if(body.Bodies.Count>1)BodyList();
-        right.Controls.Add(Caption($"История   ·   {StepCount}",220,32));
+        if(!reviewing)BrowserFolders();
+        if(!BrowserGroup("История",StepCount))return;
         for(int j=0;j<Part.Steps.Count;j++){
             int i=j;var s=Part.Steps[i];
-            var row=ActionButton($"D{s.Id}   {OperationName(s)}",s.Suppressed?"\uE769":s.Inward?"\uE74B":"\uE74A",220,()=>SelectOperation(i));
+            var row=BrowserButton($"D{s.Id}   {OperationName(s)}",()=>SelectOperation(i),()=>EditOperation(i));
+            row.Symbol=s.Suppressed?"\uE769":s.Inward?"\uE74B":"\uE74A";
+            BrowserMenu(row,("Преименувай",()=>RenameOperation(i)));
             row.Height=52;row.Chosen=i==activeStep;row.Name="step"+i;
             row.Detail=s.Import!=null?"Внесена основа":s.Suppressed?"Потисната":s.Form is {} f?Num(s.Depth)+(f.Kind is "Circular" or "Revolve"?"°":" мм")+(f.Kind is "Circular" or "Linear"?"   ×   "+f.Count:""):s.Treatment!=null?$"{Num(s.Depth)} мм   ·   {s.Treatment.Edges.Length} ръба":(s.Through?"Проходен":$"{Num(s.Inward?-s.Depth:s.Depth)} мм")+"   ·   "+
                 (s.SketchSource!=0?$"скица D{s.SketchSource}":s.Plane.Link is {} l?$"върху D{l.Source}":s.Plane.Name);
@@ -102,7 +105,9 @@ partial class Contour {
         int selected=inspection==null?picked:inspection.First?.Component??0;
         int hover=inspection?.Second?.Component??over;
         if(Slice is {} slice)view.Solid(slice.Mesh,yaw,elevation,modelZoom,modelPan,0,camera:camera);
-        else if(shown.Faces.Count>0)view.Solid(shown,yaw,elevation,modelZoom,modelPan,selected,SelectingRegions||feature?.Preview!=null?0:hover,camera,highlightBody:hotBody);
+        else if(shown.Faces.Count>0)view.Solid(BrowserMesh(shown),yaw,elevation,modelZoom,modelPan,selected,SelectingRegions||feature?.Preview!=null?0:hover,camera,highlightBody:hotBody,
+            affected:Browsing&&activeStep>=0&&activeStep<Part.Steps.Count?body.Affected.GetValueOrDefault(Part.Steps[activeStep].Id):null);
+        if(Browsing)DrawBrowserSketches(r,d,factor);
         if(SelectingRegions&&feature?.Preview==null)DrawRegions();
         if(pull!=null)DrawPull(pull);
         if(rim!=null)DrawOrHitRims();
@@ -141,6 +146,7 @@ partial class Contour {
         int best=-1;float front=float.NegativeInfinity;
         for(int i=0;i<mesh.Faces.Count;i++){
             var f=mesh.Faces[i];
+            if(mesh==body&&Browsing&&hiddenBodies.Contains(f.BodyKey))continue;
             Test(f.A,f.B,f.C,i);
             if(f.C!=f.D)Test(f.A,f.C,f.D,i);
         }

@@ -5,21 +5,24 @@ partial class Contour {
         BodyMode.Cut=>"Изрязване",BodyMode.Intersect=>"Пресичане",_=>"Авто"};
     void HighlightBody(string key){hotBody=key;view.Invalidate();}
     void BodyList(){
-        right.Controls.Add(Caption($"Тела   ·   {body.Bodies.Count}",218));
+        if(hiddenBodies.Count>0)right.Controls.Add(ActionButton("Покажи всички","\uE7B3",216,()=>SetBodyVisibility(null,true)));
         string selected=null;
         List<SoftButton> rows=[];
         foreach(var (id,volume) in body.Bodies){
-            var row=ActionButton($"Тяло {id}   ·   {Num(volume/1000)} см³","\uE7B3",216,()=>{
+            string name=BrowserName("B"+id,"Тяло "+id);
+            void Rename()=>RenameNode("B"+id,name);
+            var row=BrowserButton(name,()=>{
                 selected=selected==id?null:id;
                 foreach(var b in rows){b.Chosen=b.Name=="body"+selected;b.Invalidate();}
                 HighlightBody(selected);
-            });
+            },Rename);
             row.Name="body"+id;row.Height=34;row.Margin=new Padding(3,0,3,0);
-            help.SetToolTip(row,"Щракнете за открояване на тялото. Повторно щракване отменя избора.");
+            help.SetToolTip(row,$"{name} · {Num(volume/1000)} см³\nДесен бутон за изолиране или преименуване");
+            BrowserMenu(row,("Изолирай",()=>SetBodyVisibility(id,true)),("Покажи всички",()=>SetBodyVisibility(null,true)),("Преименувай",Rename));
             row.TextAlign=ContentAlignment.MiddleLeft;
             row.MouseEnter+=(_,_)=>HighlightBody(id);
             row.MouseLeave+=(_,_)=>HighlightBody(selected);
-            rows.Add(row);right.Controls.Add(row);
+            rows.Add(row);BrowserLine(row,!hiddenBodies.Contains(id),()=>SetBodyVisibility(id));
         }
         right.Controls.Add(Rule(215));
     }

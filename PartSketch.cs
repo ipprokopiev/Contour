@@ -13,6 +13,7 @@ partial class Contour {
     static readonly string[] planeNames=["XY  ·  Отгоре","XZ  ·  Отпред","YZ  ·  Отстрани"];
 
     void RestorePart(){
+        ResetBrowser();
         jointMode=null;
         choosingPlane=false;requestedCut=null;cubeHover=0;regionView=null;
         picked=over=0;reference=[];body=null;activeStep=-1;reviewing=false;

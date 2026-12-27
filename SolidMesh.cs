@@ -11,10 +11,12 @@ using OCC.Core.TopoDS;
 
 sealed partial class PartBody {
     public readonly List<int> FaceStarts=[];
+    public readonly List<string> EdgeBodies=[];
     public readonly List<(int Start,int End,JointAnchor Anchor)> JointFaces=[];
     public void Finish(){
         JointFaces.Clear();
         FaceStarts.Clear();
+        EdgeBodies.Clear();
         Faces.Clear();Edges.Clear();Planes.Clear();
         Vector3 min=new(float.PositiveInfinity),max=new(float.NegativeInfinity);
         foreach(var (key,solid) in solids)MeshPiece(key,solid,ref min,ref max);
@@ -90,7 +92,9 @@ sealed partial class PartBody {
                 borders[key]=(a,b,normal,smooth);
             }
         }
-        foreach(var edge in borders.Values)if(!edge.smooth)Edges.Add((edge.a,edge.b));
+        foreach(var edge in borders.Values)if(!edge.smooth){
+            Edges.Add((edge.a,edge.b));EdgeBodies.Add(bodyKey);
+        }
     }
 
     // Intersect display triangles for the sketch underlay only. This never
