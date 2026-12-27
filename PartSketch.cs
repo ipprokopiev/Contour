@@ -147,7 +147,7 @@ partial class Contour {
             throw new InvalidOperationException("Начертайте затворена фигура върху равнината.");
         var all=Part.Steps.ToList();
         var step=new PartStep(Part.Draft,doc.w,doc.h,doc.list,depth,cut,doc.Fields()){
-            Id=Part.NextId,Through=through,Regions=Part.SelectedRegions,Operation=mode,TargetBodies=targets,Links=doc.Links.ToList()};
+            Id=Part.NextId,Spec=pull?.Spec,Through=through,Regions=Part.SelectedRegions,Operation=mode,TargetBodies=targets,Links=doc.Links.ToList()};
         if(Part.Editing){
             var old=all[StepCount];
             var expressions=new Dictionary<string,string>(old.Expressions);

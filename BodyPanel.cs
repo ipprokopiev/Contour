@@ -33,6 +33,7 @@ partial class Contour {
         else p.Value=0;
         p.Mode=mode;p.Automatic=mode==BodyMode.Auto&&body.Bodies.Count>0;
         p.Through=false;
+        p.Spec=null;
         if(mode==BodyMode.Auto)p.TargetKeys=null;
         requestedCut=p.InwardMode;
         PanelFields();UpdatePull();

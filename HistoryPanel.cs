@@ -1,5 +1,5 @@
 partial class Contour {
-    static string OperationName(PartStep s)=>!string.IsNullOrWhiteSpace(s.Name)?s.Name:s.Import!=null?"Импорт STEP":s.Form!=null?s.Form.Title:s.Treatment is {} t?t.Bevel?"Фаска":"Закръгляне":
+    static string OperationName(PartStep s)=>!string.IsNullOrWhiteSpace(s.Name)?s.Name:s.Spec!=null?s.Spec.Title:s.Import!=null?"Импорт STEP":s.Form!=null?s.Form.Title:s.Treatment is {} t?t.Bevel?"Фаска":"Закръгляне":
         s.Mode switch{BodyMode.Auto=>"Изтегляне",BodyMode.Cut=>"Изрез",_=>ModeName(s.Mode)};
     void SelectOperation(int index,bool previewOnly=false){
         ResetFilter();
@@ -41,6 +41,8 @@ partial class Contour {
         }else if(!s.Suppressed&&s.Treatment is {} t){
             if(!reviewing)right.Controls.Add(ActionButton("Редактирай ръбове","\uE70F",216,()=>StartRims(t.Bevel,index),true));
         }else if(!s.Suppressed){
+            if(!reviewing&&s.Spec is {} spec&&spec.Kind is not ("Symmetric" or "Next" or "Face" or "Both"))
+                right.Controls.Add(ActionButton("Настройки на профила","",216,()=>EditSpec(index),false,false));
             right.Controls.Add(ActionButton("Размери и формули","\uE9D9",220,()=>ParameterDialog(index),true));
             int source=s.SketchSource==0?s.Id:s.SketchSource;
             if(!reviewing)right.Controls.Add(ActionButton($"Покажи скица D{source}","\uE7B3",220,()=>ShowSketches(source),false,false));

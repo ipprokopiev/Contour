@@ -3,6 +3,9 @@ using System.Globalization;
 
 partial class Contour {
     sealed class PullPreview(bool cut,double value){
+        public PullSpec Spec;
+        public bool PickEnd;
+        public bool Driven=>Spec?.Guide!=null||Spec?.Kind is "Both" or "Next" or "Face";
         public BodyMode Mode=cut?BodyMode.Cut:BodyMode.Auto;
         public bool Cut=>Mode==BodyMode.Cut;
         public bool InwardMode=>Cut||Mode==BodyMode.Intersect;
@@ -53,6 +56,7 @@ partial class Contour {
             Through=grabbed==null&&cut&&previous?.Through==true};
         if(previous!=null&&previous.Inward==cut){
             pull.Mode=previous.Mode;
+            pull.Spec=previous.Spec;
             pull.TargetKeys=previous.TargetBodies;
         }
         foreach(var source in areas.Select(a=>a.Source).DistinctBy(s=>s?.Id))
@@ -72,8 +76,19 @@ partial class Contour {
     void PullInspector(){
         var p=pull;
         PullModes(p);
+        SoftButton options=null;
+        options=ActionButton((p.Spec?.Title??"По разстояние")+" ▾","",216,()=>PullMenu(options,p),false,false);
+        options.Name="pullOptions";options.Chosen=p.Spec!=null;right.Controls.Add(options);
+        if(p.Spec is {} spec){
+            var hint=spec.Kind switch{
+                "Tap" or "Stud"=>$"M{Num(spec.A)} × {Num(spec.B)} · "+(spec.Model?"3D":"условна"),
+                "Hole" or "Counter" or "Sink"=>$"Ø {Num(spec.A)} мм",
+                "Two" or "Thin" or "Offset"=>Num(spec.A)+" мм","Taper"=>Num(spec.A)+"°",
+                "Sweep"=>spec.Guide!=null?"Помощна крива":"Участъци · "+(spec.Rail.Length-1),_=>""};
+            if(hint!="")right.Controls.Add(ActionButton(hint+"   ✎","",216,()=>ConfigurePull(p,spec.Kind)));
+        }
         right.Controls.Add(Caption($"Дълбочина (мм)   ·   {p.Areas.Length} контур"+(p.Areas.Length==1?"":"а"),218));
-        p.Field=new TextBox{Text=DepthText(p.Value)};
+        p.Field=new TextBox{Text=DepthText(p.Value),ReadOnly=p.Driven};
         p.Frame=new InputFrame(p.Field,"Дълбочина (мм)",214);
         right.Controls.Add(p.Frame);
         p.Field.TextChanged+=(_,_)=>{
@@ -90,7 +105,7 @@ partial class Contour {
             }
         },false,false));
         p.ThroughButton=null;
-        if(p.Cut){
+        if(p.Cut&&(p.Spec==null||p.Spec.Drill)){
             p.ThroughButton=ActionButton("През целия детайл","\uE74B",216,()=>{
                 p.Through=!p.Through;
                 if(p.Through&&(!Parse(p.Field.Text,out var d)||Math.Abs(d)<.001)){
@@ -110,6 +125,7 @@ partial class Contour {
     void UpdatePull(){
         pullTimer.Stop();
         if(pull is not {} p)return;
+        if(p.PickEnd)return;
         p.Result=null;
         try{
             bool valid=Parse(p.Field.Text,out double value);
@@ -118,7 +134,7 @@ partial class Contour {
                 throw new InvalidOperationException("Въведете число с абсолютна стойност поне 0,001 мм.");
             p.Result=PreviewProfile(p.Cut,p.InwardMode?-value:value,p.Through,p.Mode,
                 p.Mode==BodyMode.New?null:p.TargetKeys);
-            if(p.Through){
+            if(p.Through||p.Driven){
                 p.Value=p.Sense*PullDepth(p,p.Handle);
                 p.Sync=true;p.Field.Text=DepthText(p.Value);p.Sync=false;
             }
@@ -137,6 +153,7 @@ partial class Contour {
     }
     void ClosePull(bool apply){
         if(pull is not {} p)return;
+        if(p.PickEnd){p.PickEnd=false;UpdatePull();return;}
         if(apply&&p.Result==null){UpdatePull();if(p.Result==null)return;}
         pullTimer.Stop();pull=null;view.Capture=false;requestedCut=null;
         if(apply){Push();FinishSketch(p.Result);}

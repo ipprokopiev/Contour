@@ -101,7 +101,7 @@ partial class Contour {
 
 sealed partial class PartBody {
     static gp_Pnt Point(P3 p)=>new(p.X,p.Y,p.Z);
-    static TopoDS_Shape Extrusion(PartStep s,List<Segment> loop){
+    static TopoDS_Wire ProfileWire(PartStep s,List<Segment> loop){
         using var wire=new BRepBuilderAPI_MakeWire();
         foreach(var segment in loop){
             var a=Point(s.Plane.World(segment.A));var b=Point(s.Plane.World(segment.B));
@@ -116,7 +116,12 @@ sealed partial class PartBody {
                 using var e=edge.Edge();wire.Add(e);
             }
         }
-        using var ring=wire.Wire();
+        return wire.Wire();
+    }
+    static TopoDS_Shape Extrusion(PartStep s,List<Segment> loop){
+        using var ring=ProfileWire(s,loop);
+        if(s.Spec?.Kind=="Sweep")return SweepProfile(s,ring);
+        if(s.Spec?.Kind=="Taper")return TaperProfile(s,ring,loop);
         using var cap=new BRepBuilderAPI_MakeFace(ring,true);
         using var face=cap.Face();
         if(s.Form?.Kind=="Revolve")return Revolve(s,face);
@@ -203,6 +208,12 @@ sealed partial class PartBody {
         }catch{tool?.Dispose();throw;}
     }
     static TopoDS_Shape Tool(PartStep s,List<List<Segment>> profiles){
+        if(s.Spec is {} spec){
+            if(spec.Drill)return Bore(s,profiles);
+            if(spec.Kind=="Thin")return ThinProfile(s,profiles);
+            if(spec.Kind=="Sweep")s=WithRail(s,profiles);
+            if(spec.Kind is "Symmetric" or "Two" or "Offset" or "Both")s=spec.Span(s);
+        }
         if(s.Regions!=null)return SelectedTool(s,profiles);
         TopoDS_Shape shape=null;
         try{

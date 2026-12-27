@@ -6,7 +6,7 @@ partial class Contour {
     // All profiles share a distance, but each sketch has its own normal and
     // through cuts can end at different depths.
     double PullDepth(PullPreview p,SketchArea area){
-        if(p.Through&&p.Result!=null){
+        if((p.Through||p.Driven)&&p.Result!=null){
             if(area.Source==null)return p.Result.Resolved[StepCount].Depth;
             return p.Result.Resolved.Skip(StepCount).First(s=>s.SketchSource==area.Source.Id).Depth;
         }
@@ -21,6 +21,7 @@ partial class Contour {
         return axis*Math.Max(.001f,scale);
     }
     void DrawPull(PullPreview p){
+        if(p.PickEnd)return;
         var (r,d,_,factor)=view.Basis(p.Camera,yaw,elevation,modelZoom);
         var center=new Vector2(view.Width*.5f+modelPan.X,view.Height*.5f+modelPan.Y);
         Vector2 Project(Vector3 v)=>new(Vector3.Dot(r,v)*factor,Vector3.Dot(d,v)*factor);
@@ -30,6 +31,11 @@ partial class Contour {
         p.Targets.Clear();
         foreach(var area in p.Areas){
             var plane=area.Source?.Plane??Part.Draft;
+            if(p.Spec?.Kind=="Offset")plane=plane with{Origin=plane.Origin+plane.N*p.Spec.A};
+            if(p.Spec!=null&&p.Result!=null&&!p.Drag){
+                if(area==p.Handle)p.Start=center+Project(plane.World(area.Anchor()).Float()-p.Camera.Center);
+                continue;
+            }
             var offset=Project(plane.N.Float())*(float)PullDepth(p,area);
             Vector2 Base(PointD pt)=>center+Project(plane.World(pt).Float()-p.Camera.Center);
             PointF Cap(PointD pt)=>At(Base(pt)+offset);
@@ -59,6 +65,7 @@ partial class Contour {
             if(area==p.Handle)p.Start=Base(area.Anchor());
         }
         p.Axis=PullAxis(p)*p.Sense;
+        if(p.Driven)return;
         var dir=Vector2.Normalize(p.Axis)*(p.Value<0?-1:1);
         var side=new Vector2(-dir.Y,dir.X);
         var start=p.Start;
@@ -122,6 +129,7 @@ partial class Contour {
     }
     bool PullDown(MouseEventArgs e){
         if(pull is not {} p||e.Button!=MouseButtons.Left)return false;
+        if(p.PickEnd||p.Driven)return false;
         if(p.Label.Contains(e.Location)){p.Field.Focus();p.Field.SelectAll();return true;}
         if(PullHit(p,e.Location) is not {} area)return false;
         p.Handle=area;

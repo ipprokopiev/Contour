@@ -72,7 +72,7 @@ partial class Contour {
             var source=group.First().Source;
             steps.Add(new PartStep(source.Plane,source.Width,source.Height,source.Items,
                 cut||mode==BodyMode.Intersect?depth*CutSense(source):depth,cut,source.Frame){
-                Id=nextId++,SketchSource=source.Id,Through=through,
+                Id=nextId++,SketchSource=source.Id,Through=through,Spec=pull?.Spec,
                 Operation=mode,TargetBodies=targets,
                 Batch=groups.Length>1&&(mode is BodyMode.Intersect or BodyMode.Join||targets!=null)?Part.NextId:0,
                 Regions=group.Select(a=>a.Profile).ToArray()

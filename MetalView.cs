@@ -64,7 +64,14 @@ partial class GLView {
         }
         glLineWidth(1.2f);glColor3ub(44,68,96);glBegin(1);
         foreach(var (a,b) in model.Edges){Vertex(a);Vertex(b);}
-        glEnd();glDisable(0x0B71);
+        glEnd();
+        if(model is PartBody part){
+            glColor3ub(43,99,160);
+            foreach(var line in part.ThreadLines){
+                glBegin(3);foreach(var p in line)Vertex(p);glEnd();
+            }
+        }
+        glDisable(0x0B71);
         glLoadIdentity();glOrtho(0,Width,Height,0,-1,1);
     }
 }

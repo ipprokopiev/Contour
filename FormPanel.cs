@@ -38,6 +38,16 @@ partial class Contour {
     readonly System.Windows.Forms.Timer featureTimer=new(){Interval=220};
     void FeatureMenu(){
         var menu=new ContextMenuStrip{Font=Ui(15)};
+        if(SelectingRegions&&SelectedKeys.Length>0){
+            foreach(var kind in new[]{"Hole","Counter","Sink","Tap","Stud","Sweep"}){
+                bool cut=kind is not ("Stud" or "Sweep");
+                var command=menu.Items.Add(new PullSpec(kind).Title,null,(_,_)=>{
+                    Extrude(cut);if(pull!=null)ConfigurePull(pull,kind);
+                });
+                command.Enabled=!cut||StepCount>0;
+            }
+            menu.Items.Add(new ToolStripSeparator());
+        }
         foreach(var kind in new[]{"Revolve","Shell","Mirror","Linear","Circular"}){
             var title=new FormFeature(kind,null,0,0,2).Title;
             var item=menu.Items.Add(title,null,(_,_)=>StartForm(kind));

@@ -4,6 +4,8 @@ partial class Contour {
     record Support(int Id,string Key,P3 Origin,P3 Normal);
     static IEnumerable<Support> Supports(PartStep s,List<List<Segment>> paths){
         if(s.Form!=null)yield break;
+        if(s.Spec?.Kind=="Sweep")yield break;
+        if(s.Spec?.Kind is "Symmetric" or "Two" or "Offset" or "Both")s=s.Spec.Span(s);
         var plane=s.Plane;
         yield return new(s.Id,"end",plane.Origin+plane.N*s.Depth,plane.N);
         foreach(var edge in paths.SelectMany(p=>p)){
@@ -75,7 +77,14 @@ partial class Contour {
                     s=EvaluateStep(s with{Plane=source.Plane with{Link=null},Width=source.Width,Height=source.Height,
                         Frame=source.Frame,Items=source.Items,Links=source.Links},values) with{Plane=source.Plane};
                 }else s=EvaluateStep(Attach(s,result,sources),values);
-                if(s.Through){
+                if(s.Spec?.Guide!=null){
+                    GuideRail(s.Spec,s.Plane,0,0,1,out double length);
+                    s=s with{Depth=Math.Sign(s.Depth)*length};
+                    values["D"+s.Id]=s.Inward?-s.Depth:s.Depth;
+                }else if(s.Spec?.Kind is "Face" or "Next" or "Both"){
+                    s=ResolveExtent(s,result,sources);
+                    values["D"+s.Id]=s.Inward?-s.Depth:s.Depth;
+                }else if(s.Through){
                     if(!s.Cut||s.Depth==0||result.Faces.Count==0)
                         throw new InvalidOperationException("Проходният изрез изисква основа и посока.");
                     // Bound the farthest projection of the current stock on the cut axis.
@@ -104,7 +113,7 @@ partial class Contour {
             if(stepOutput!=null)result.WriteStep(stepOutput);
             if(inspect!=null)inspect(result);
             else if(measure)result.MeasureDrawing();
-            else result.ReadRims();
+            else{result.ReadRims();result.AddThreadSymbols();}
             return result;
         }catch(Exception e){
             var problem=e is InvalidOperationException?e.Message:"Проверете дали профилът е затворен и без пресичания.";

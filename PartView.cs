@@ -98,6 +98,7 @@ partial class Contour {
             view.LabelAt("Проверете скицата и дълбочината",view.Width/2,view.Height/2,Color.White,warning);return;
         }
         var camera=SelectingRegions?regionView.Camera:jointMode?.Camera??pull?.Camera??shown;
+        if(pull?.PickEnd==true)shown=body;
         if(rim!=null){camera=rim.Base;shown=rim.Result??rim.Base;}
         if(feature?.Preview!=null)camera=shown=feature.Preview;
         if(axisDrag?.Preview is {} pose){shown=pose;camera=body;}
@@ -190,6 +191,7 @@ partial class Contour {
         }
         if(rim!=null){RimUp(e.Location);return;}
         if(pull!=null){
+            if(pull.PickEnd&&e.Button==MouseButtons.Left&&modelDrag==MouseButtons.Left&&!orbiting)PickEndFace(pull,e.Location);
             if(pull.Drag&&e.Button==MouseButtons.Left){PullMove(e.Location);EndPullDrag();}
             return;
         }
