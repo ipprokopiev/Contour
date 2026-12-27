@@ -11,7 +11,7 @@ partial class Contour {
     }
     void ApplyHistory(List<PartStep> steps,Dictionary<string,string> parameters,int select){
         var next=BuildPart(steps,parameters);
-        if(steps.Count!=0&&next.Faces.Count==0&&!steps.Any(s=>s.SketchOnly&&!s.Suppressed))throw new InvalidOperationException("Оставете поне една активна операция.");
+        if(steps.Count!=0&&next.Faces.Count==0&&!steps.Any(s=>(s.SketchOnly||s.Form?.Datum!=null)&&!s.Suppressed))throw new InvalidOperationException("Оставете поне една активна операция.");
         Push();
         Part.Parameters=parameters;Adopt(next);body=next;
         reviewing=false;SelectOperation(select);
@@ -37,6 +37,7 @@ partial class Contour {
         right.Controls.Add(Caption($"D{s.Id}   {OperationName(s)}",220));
         if(s.Import!=null){PartNote("Внесена основа без история на изходния модел.");return;}
         if(!s.Suppressed&&s.Form!=null){
+            if(!reviewing&&s.Form.Datum!=null)DatumActions(s);
             if(!reviewing)right.Controls.Add(ActionButton("Редактирай операцията","\uE70F",216,()=>StartForm(s.Form.Kind,index),true));
         }else if(!s.Suppressed&&s.Treatment is {} t){
             if(!reviewing)right.Controls.Add(ActionButton("Редактирай ръбове","\uE70F",216,()=>StartRims(t.Bevel,index),true));

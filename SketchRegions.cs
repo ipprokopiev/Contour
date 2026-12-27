@@ -55,7 +55,7 @@ partial class Contour {
         return points;
     }
     RegionView BuildRegions(){
-        if(doc.list.Count==0&&StepCount>0)
+        if(doc.list.Count==0&&HasProfileSteps)
             throw new InvalidOperationException("Начертайте затворена фигура върху равнината.");
         var items=doc.list.Select(o=>new Item(o)).ToList();
         int uid=Part.Editing?(int)Part.Steps[StepCount].Items.Select(i=>i.GetValueOrDefault("uid")).DefaultIfEmpty().Max():0;
@@ -71,7 +71,7 @@ partial class Contour {
         if(body.Faces.Count>0){Include(body.Center-body.Extent/2);Include(body.Center+body.Extent/2);}
         foreach(var step in sketches){
             var paths=Profiles(step with{Regions=null});
-            bool first=reuse?step==Part.Steps.FirstOrDefault():StepCount==0;
+            bool first=reuse?step==Part.Steps.FirstOrDefault(x=>!x.Suppressed&&x.Form?.Datum==null):!HasProfileSteps;
             if(step.Items.Count>0&&(first||step.Regions?.Any(ProfileKeys.IsFrame)==true))
                 paths.AddRange(Profiles(step with{Items=[],Regions=null}));
             foreach(var (key,loops) in Partition(paths)){

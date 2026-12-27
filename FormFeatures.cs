@@ -10,11 +10,16 @@ using OCC.Core.BRepAdaptor;
 
 record FormFeature(string Kind,string Body,int Axis,double Offset,int Count,double Second=0,SketchPlane Opening=null){
     [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public Construction Datum{get;init;}
+    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public int ReferenceId{get;init;}
+    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public DirectEdit Direct{get;init;}
     [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public LoftSection[] Sections{get;init;}
     public bool Ruled{get;init;}
     public string Title=>Kind switch{
+        "Datum"=>Datum.Title,
         "PressPull"=>"Избутай / издърпай","MoveFace"=>"Премести лице","DeleteFace"=>"Премахни лице",
         "SplitBody"=>"Раздели тяло","SplitFace"=>"Раздели лице","Draft"=>"Наклон на лице",
         "Scale"=>"Мащабирай тяло","Combine"=>"Комбинирай тела",
@@ -26,6 +31,9 @@ sealed partial class PartBody {
         var f=s.Form;
         var origin=f.Axis==0?s.Plane.World(0,f.Offset):s.Plane.World(f.Offset,0);
         var dir=f.Axis==0?s.Plane.U:s.Plane.V;
+        if(f.ReferenceId>0){origin=f.Opening.Origin;dir=f.Opening.N;}
+        if(f.ReferenceId>0&&(Math.Abs(s.Plane.Distance(origin))>.00001||Math.Abs(s.Plane.N.Dot(dir))>.00001))
+            throw new InvalidOperationException("Оста трябва да лежи в равнината на скицата.");
         var p=Point(origin);var n=new gp_Dir(dir.X,dir.Y,dir.Z);
         var axis=new gp_Ax1(in p,in n);
         if(Math.Abs(s.Depth)>360||Math.Abs(s.Depth)<.001)throw new InvalidOperationException("Ъгълът трябва да е до 360° и различен от нула.");
@@ -72,12 +80,14 @@ sealed partial class PartBody {
         }else{
             if(f.Count<2||f.Count>100||f.Axis<0||f.Axis>2)throw new InvalidOperationException("Брой от 2 до 100.");
             var v=f.Axis switch{0=>new P3(1,0,0),1=>new P3(0,1,0),_=>new P3(0,0,1)};
+            if(f.ReferenceId>0)v=f.Opening.N;
             var n=new gp_Dir(v.X,v.Y,v.Z);
             var center=f.Axis switch{0=>new P3(0,f.Offset,f.Second),1=>new P3(f.Offset,0,f.Second),_=>new P3(f.Offset,f.Second,0)};
+            if(f.ReferenceId>0)center=f.Opening.Origin;
             for(int i=1;i<f.Count;i++){
                 var tr=new gp_Trsf();
                 if(f.Kind=="Mirror"){
-                    var p=Point(v*s.Depth);var plane=new gp_Ax2(in p,in n);tr.SetMirror(in plane);
+                    var p=Point(f.ReferenceId>0?center:v*s.Depth);var plane=new gp_Ax2(in p,in n);tr.SetMirror(in plane);
                 }else if(f.Kind=="Linear"){
                     if(Math.Abs(s.Depth)<.001)throw new InvalidOperationException("Задайте ненулева стъпка.");
                     var vec=new gp_Vec(v.X*i*s.Depth,v.Y*i*s.Depth,v.Z*i*s.Depth);tr.SetTranslation(in vec);

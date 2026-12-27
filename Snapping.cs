@@ -17,6 +17,7 @@ partial class Contour {
         void ScreenEnd(PointF p)=>Check((p.X-ox)/scale,(p.Y-oy)/scale);
         if(Part!=null){
             Check(doc.w/2,doc.h/2);
+            foreach(var p in SketchDatumPoints())Check(p.x,p.y);
             foreach(var loop in reference){
                 foreach(var p in loop)Check(p.x,p.y);
                 Check((loop.Min(p=>p.x)+loop.Max(p=>p.x))/2,(loop.Min(p=>p.y)+loop.Max(p=>p.y))/2);

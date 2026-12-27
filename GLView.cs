@@ -54,7 +54,16 @@ partial class GLView:Control {
     }
     protected override void OnPaintBackground(PaintEventArgs e){}
     protected override void OnResize(EventArgs e){base.OnResize(e);Invalidate();}
-    protected override void OnPaint(PaintEventArgs e){
+    // Windows may skip WM_PAINT for the fully transparent desktop test window.
+    // Its hit tests require the frame for the current model, not the last paint.
+    public bool SynchronousTestFrames;
+    public override void Refresh(){
+        if(SynchronousTestFrames&&IsHandleCreated){DrawFrame();return;}
+        base.Refresh();
+    }
+    protected override void OnPaint(PaintEventArgs e)=>DrawFrame();
+    void DrawFrame(){
+        Ready=false;
         if(Width<1||Height<1||!wglMakeCurrent(dc,rc))return;
         glViewport(0,0,Width,Height);glLoadIdentity();glOrtho(0,Width,Height,0,-1,1);
         glClearColor(.94f,.952f,.97f,1);glClear(16384);

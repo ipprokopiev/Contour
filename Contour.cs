@@ -42,6 +42,9 @@ partial class Contour:Form {
     if(!testing&&instance==null)return;
     using var app=new Contour();
     if(testing){
+        app.view.SynchronousTestFrames=true;
+        app.StartPosition=FormStartPosition.Manual;
+        app.Location=new(SystemInformation.VirtualScreen.Left-app.Width-64,0);
         app.Opacity=0;
         app.ShowInTaskbar=false;
         app.Shown+=(_,_)=>app.BeginInvoke(app.Test);

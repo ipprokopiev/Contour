@@ -38,7 +38,7 @@ partial class Contour {
     static string DepthText(double value)=>value.ToString("G15",CultureInfo.InvariantCulture).Replace('.',',');
     void Extrude(bool cut,SketchArea grabbed=null){
         if(CornerMode&&corners.Count>0){if(previewSize==null)return;ApplyCorners();}
-        if(!Reusing&&StepCount>0&&doc.list.Count==0){
+        if(!Reusing&&HasProfileSteps&&doc.list.Count==0){
             status.Text="    Първо начертайте затворен контур върху равнината.";
             RefreshPartTools();return;
         }
@@ -52,7 +52,7 @@ partial class Contour {
         var plane=first.Source?.Plane??Part.Draft;
         pull=new(cut,grabbed==null?initial:0){
             Areas=areas,Handle=first,Camera=regions.Camera,
-            Automatic=grabbed!=null&&requestedCut==null&&StepCount>0,
+            Automatic=grabbed!=null&&requestedCut==null&&HasProfileSteps,
             Through=grabbed==null&&cut&&previous?.Through==true};
         if(previous!=null&&previous.Inward==cut){
             pull.Mode=previous.Mode;

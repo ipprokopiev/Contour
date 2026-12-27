@@ -40,7 +40,7 @@ partial class Contour {
         if(!SelectingRegions){StartSketch(null);return;}
         if(SelectedKeys.Length==0){status.Text="    Влачете контур или го изберете и натиснете Q.";return;}
         Extrude(false);
-        if(pull!=null)pull.Automatic=StepCount>0;
+        if(pull!=null)pull.Automatic=HasProfileSteps;
     }
     sealed record QuickCommand(Keys Key,string Title,Action Run){
         public override string ToString()=>Key==Keys.None?Title:$"{Title}     ·     {Key}";

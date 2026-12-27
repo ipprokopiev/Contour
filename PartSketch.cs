@@ -7,6 +7,7 @@ partial class Contour {
     PartBody body;
     PathsD reference=[];
     int picked,over;
+    bool HasProfileSteps=>Part.Steps.Take(StepCount).Any(x=>!x.Suppressed&&x.Form?.Datum==null);
     int StepCount=>!Part.Editing?Part.Steps.Count:Part.EditIndex>=0?Part.EditIndex:Part.Steps.Count-1;
     int activeStep=-1;
     bool reviewing;
@@ -47,7 +48,7 @@ partial class Contour {
     void PrincipalSketch(int index){
         var size=Ask("Работна равнина "+planeNames[index][..2],["Ширина (мм)","Височина (мм)"],
             [Math.Max(200,body.Extent.Length()*1.5),Math.Max(140,body.Extent.Length()*1.2)],v=>v.All(x=>x>=.01),
-            StepCount==0?"Начертайте профил или изтеглете цялата рамка без скицирани елементи.":"Равнината минава през началото на осите в центъра на рамката.");
+            !HasProfileSteps?"Начертайте профил или изтеглете цялата рамка без скицирани елементи.":"Равнината минава през началото на осите в центъра на рамката.");
         if(size!=null)BeginSketch(SketchPlane.Principal(index,size[0],size[1]),size[0],size[1]);
     }
     void EditSourceSketch(int id){
@@ -143,7 +144,7 @@ partial class Contour {
     }
     PartBody PreviewProfile(bool cut,double depth,bool through=false,BodyMode mode=BodyMode.Auto,string[] targets=null,bool sketchOnly=false){
         if(Reusing)return PreviewSaved(cut,depth,through,mode,targets);
-        if(doc.list.Count==0&&StepCount>0)
+        if(doc.list.Count==0&&HasProfileSteps)
             throw new InvalidOperationException("Начертайте затворена фигура върху равнината.");
         var all=Part.Steps.ToList();
         var step=new PartStep(Part.Draft,doc.w,doc.h,doc.list,depth,cut,doc.Fields()){
@@ -174,6 +175,11 @@ partial class Contour {
         }else all.Add(step);
         return BuildPart(all);
     }
+    IEnumerable<PointD> SketchDatumPoints(){
+        if(Part?.Draft==null||body==null)yield break;
+        foreach(var s in body.Resolved.Where(s=>!s.Suppressed&&s.Form?.Datum is {Kind:"Point",Hidden:false}))
+            if(Math.Abs(Part.Draft.Distance(s.Plane.Origin))<.00001)yield return Part.Draft.Local(s.Plane.Origin);
+    }
     void DrawReference(){
         if(Part?.Draft==null)return;
         var center=ScreenPt(doc.w/2,doc.h/2);
@@ -182,5 +188,9 @@ partial class Contour {
         view.Line(guide,new(center.X,(float)oy),ScreenPt(doc.w/2,doc.h));
         foreach(var strip in PartBody.Strips(reference))view.PathGL(9,Color.FromArgb(226,237,250),ToScreen(strip));
         foreach(var loop in reference)view.PathGL(2,Color.FromArgb(75,117,166),ToScreen(loop));
+        foreach(var p in SketchDatumPoints()){
+            var v=ScreenPt(p.x,p.y);
+            view.Line(sideB,new(v.X-6,v.Y),new(v.X+6,v.Y));view.Line(sideB,new(v.X,v.Y-6),new(v.X,v.Y+6));
+        }
     }
 }

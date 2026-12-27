@@ -18,6 +18,8 @@ record FaceLink(int Source,string Key,int Sign,double Offset=0,double AngleX=0,d
     public string BodyKey{get;init;}
 }
 record SketchPlane(string Name,P3 Origin,P3 U,P3 V,FaceLink Link=null){
+    [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingDefault)]
+    public int DatumId{get;init;}
     [JsonIgnore] public P3 N=>U.Cross(V);
     public P3 World(double x,double y)=>Origin+U*x+V*y;
     public P3 World(PointD p)=>World(p.x,p.y);

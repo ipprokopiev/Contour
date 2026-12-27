@@ -150,6 +150,7 @@ sealed partial class PartBody {
         if(s.Form is {Kind:"Revolve"} f){
             var axis=f.Axis==0?s.Plane.U:s.Plane.V;
             var center=f.Axis==0?s.Plane.World(point.x,f.Offset):s.Plane.World(f.Offset,point.y);
+            if(f.ReferenceId>0){axis=f.Opening.N;center=f.Opening.Origin+axis*axis.Dot(start-f.Opening.Origin);}
             var radius=start-center;double angle=s.Depth*Math.PI/360;
             middle=center+radius*Math.Cos(angle)+axis.Cross(radius)*Math.Sin(angle);
         }

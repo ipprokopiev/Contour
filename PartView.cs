@@ -26,7 +26,9 @@ partial class Contour {
                 button.Name="plane"+axis;
                 right.Controls.Add(button);
             }
-            if(Part.Steps.Count>0)right.Controls.Add(ActionButton("От стари скици","\uE7B3",216,()=>ShowSketches(),false,false));
+            foreach(var s in Part.Steps.Where(s=>!s.Suppressed&&s.Form?.Datum?.Plane==true))
+                right.Controls.Add(ActionButton($"D{s.Id} · {OperationName(s)}","",216,()=>SketchOnConstruction(s)));
+            if(Part.Steps.Any(IsSourceSketch))right.Controls.Add(ActionButton("От стари скици","\uE7B3",216,()=>ShowSketches(),false,false));
             if(choosingPlane)right.Controls.Add(ActionButton("Отказ","\uE711",216,CancelPlaneChoice));
             else PartNote("Начертайте контур и го изтеглете на височина.",62);
             return;
@@ -44,7 +46,7 @@ partial class Contour {
             right.Controls.Add(ActionButton("Избутай / издърпай","",220,()=>StartDirect("PressPull"),false,false));
         }else{
             PartNote("Изберете лице за нова скица или използвайте запазени контури.",61);
-            if(Part.Steps.Any(s=>s.Import==null))right.Controls.Add(ActionButton("Покажи скиците","\uE7B3",218,()=>ShowSketches(),false,false));
+            if(Part.Steps.Any(IsSourceSketch))right.Controls.Add(ActionButton("Покажи скиците","\uE7B3",218,()=>ShowSketches(),false,false));
         }
         right.Controls.Add(Rule(216));
         if(!reviewing)BrowserFolders();
@@ -58,6 +60,7 @@ partial class Contour {
             row.Detail=s.Import!=null?"Внесена основа":s.Suppressed?"Потисната":s.Form is {} f?Num(s.Depth)+(f.Kind is "Circular" or "Revolve"?"°":" мм")+(f.Kind is "Circular" or "Linear"?"   ×   "+f.Count:""):s.Treatment!=null?$"{Num(s.Depth)} мм   ·   {s.Treatment.Edges.Length} ръба":(s.Through?"Проходен":$"{Num(s.Inward?-s.Depth:s.Depth)} мм")+"   ·   "+
                 (s.SketchSource!=0?$"скица D{s.SketchSource}":s.Plane.Link is {} l?$"върху D{l.Source}":s.Plane.Name);
             if(!s.Suppressed&&s.SketchOnly)row.Detail=s.Plane.Name+"   ·   Само скица";
+            if(!s.Suppressed&&s.Form?.Datum is {} datum)row.Detail=datum.Hidden?"Скрито":XYZ(s.Plane.Origin)+" мм";
             if(!s.Suppressed&&s.Form?.Direct is {} edit)row.Detail="Тяло "+s.Form.Body+"   ·   "+(s.Form.Kind switch{
                 "Combine"=>"Тяло "+edit.Tool,"DeleteFace"=>"Възстановяване","Scale"=>Num(s.Depth)+" ×",
                 "Draft"=>Num(s.Depth)+"°",_=>Num(s.Depth)+" мм"});
@@ -70,7 +73,7 @@ partial class Contour {
         if(Part.Editing){
             right.Controls.Add(ApplySketchButton());
             PartNote("За друг избор на контури натиснете „Завърши скицата“. Промените важат за всички операции с тази скица.",98);
-        }else PartNote(StepCount==0?"За плоча с отвори натиснете „Изтегли“ и изберете областта около кръговете.":"Натиснете „Завърши скицата“, за да изберете контури за изтегляне или изрязване.",78);
+        }else PartNote(!HasProfileSteps?"За плоча с отвори натиснете „Изтегли“ и изберете областта около кръговете.":"Натиснете „Завърши скицата“, за да изберете контури за изтегляне или изрязване.",78);
         right.Controls.Add(ActionButton("Откажи скицата","\uE711",220,CancelSketch));
         right.Controls.Add(Rule(216));
     }
@@ -98,9 +101,11 @@ partial class Contour {
             planeCards.Clear();view.Grid(0,0);
             view.LabelAt(Parts.Count==0?"Добавете детайл от панела вдясно":"Всички детайли са скрити",view.Width/2,view.Height/2,Color.White,navy);return;
         }
-        if(body.Faces.Count==0&&pull==null&&!SelectingRegions&&feature?.Preview==null){view.Grid(0,0);DrawPlanes();return;}
+        bool construction=Parts==null&&(feature?.Step.Form.Datum!=null||!choosingPlane&&body.Resolved.Any(s=>!s.Suppressed&&s.Form?.Datum!=null));
+        if(body.Faces.Count==0&&pull==null&&!SelectingRegions&&feature?.Preview==null&&!construction){view.Grid(0,0);DrawPlanes();return;}
+        planeCards.Clear();
         var shown=hotBody!=null?body:pull?.Result??(pullTimer.Enabled?pull?.LastValid:null)??body;
-        if(shown.Faces.Count==0&&!SelectingRegions&&pull==null&&feature?.Preview==null){
+        if(shown.Faces.Count==0&&!SelectingRegions&&pull==null&&feature?.Preview==null&&!construction){
             view.LabelAt("Проверете скицата и дълбочината",view.Width/2,view.Height/2,Color.White,warning);return;
         }
         var camera=SelectingRegions?regionView.Camera:jointMode?.Camera??pull?.Camera??shown;
@@ -124,6 +129,7 @@ partial class Contour {
         if(pull!=null)DrawPull(pull);
         if(rim!=null)DrawOrHitRims();
         if(feature!=null)DrawFeatureSize(camera);
+        if(Parts==null)DrawDatums(shown,camera);
         DrawJointMarkers(r,d,factor);
         if(CanManipulate)DrawManipulator();
         DrawCube(r,d,depth);
@@ -184,6 +190,9 @@ partial class Contour {
     }
     void PartMouseUp(MouseEventArgs e){
         if(feature!=null){
+            if(feature.Step.Form.Datum!=null&&feature.Press==null&&modelDrag==MouseButtons.Left&&!orbiting&&e.Button==MouseButtons.Left){
+                DatumClick(feature,e.Location);return;
+            }
             if(feature.DirectBase!=null&&FaceEdit(feature.Step.Form.Kind)&&feature.Step.Form.Direct.Face==null&&
                 feature.Press==null&&modelDrag==MouseButtons.Left&&!orbiting&&e.Button==MouseButtons.Left){
                 DirectPick(feature,e.Location);return;

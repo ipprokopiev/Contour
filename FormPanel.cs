@@ -12,7 +12,7 @@ partial class Contour {
         public Rectangle Label;
         public Point? Press;
         public double Initial,Scale;
-        public bool Angle=>Step.Form.Kind is "Revolve" or "Circular" or "Draft";
+        public bool Angle=>Step.Form.Kind is "Revolve" or "Circular" or "Draft"||Step.Form.Datum?.Kind=="Tangent";
     }
     void DrawFeatureSize(RenderMesh camera){
         var e=feature;
@@ -20,7 +20,7 @@ partial class Contour {
         string value=Parse(e.Amount.Text,out var size)?Num(size):"…";
         string prefix=e.Step.Form.Kind=="Loft"?"↕  Последен профил   ":"↕  ";
         bool scale=e.Step.Form.Kind=="Scale";
-        e.Label=view.LabelAt(prefix+value+(scale?" ×":e.Angle?"°":" мм"),view.Width/2,view.Height-40,blue,Color.White,view.AxisFont);
+        e.Label=view.LabelAt(prefix+value+(scale?" ×":e.Angle?"°":e.Step.Form.Datum!=null?" %":" мм"),view.Width/2,view.Height-40,blue,Color.White,view.AxisFont);
         if(e.Press==null)e.Scale=scale?.01:e.Angle?1:1/Math.Max(.01,view.Basis(camera,yaw,elevation,modelZoom).Factor);
     }
     bool FeatureDown(MouseEventArgs mouse){
@@ -33,6 +33,7 @@ partial class Contour {
         var change=e.Press.Value.Y-pt.Y;
         double value=Math.Round(e.Initial+change*e.Scale,2);
         if(e.Angle)value=Math.Clamp(value,-360,360);
+        if(e.Step.Form.Datum?.Kind=="Path")value=Math.Clamp(value,0,100);
         if(e.Step.Form.Kind=="Shell")value=Math.Max(.01,value);
         e.Amount.Text=DepthText(value);
         view.Invalidate();
@@ -42,6 +43,7 @@ partial class Contour {
     readonly System.Windows.Forms.Timer featureTimer=new(){Interval=220};
     void FeatureMenu(){
         var menu=new ContextMenuStrip{Font=Ui(15)};
+        if(!SelectingRegions)ConstructionMenu(menu);
         if(!SelectingRegions&&body.Bodies.Count>0){
             var group=new ToolStripMenuItem("Директна редакция");
             foreach(var kind in directKinds){
@@ -58,7 +60,7 @@ partial class Contour {
                 var command=menu.Items.Add(new PullSpec(kind).Title,null,(_,_)=>{
                     Extrude(cut);if(pull!=null)ConfigurePull(pull,kind);
                 });
-                command.Enabled=!cut||StepCount>0;
+                command.Enabled=!cut||HasProfileSteps;
             }
             menu.Items.Add(new ToolStripSeparator());
         }
@@ -71,6 +73,7 @@ partial class Contour {
         menu.Show(formsTool,0,formsTool.Height);
     }
     void StartForm(string kind,int index=-1){
+        if(kind=="Datum"){StartDatum(Part.Steps[index].Form.Datum.Kind,index);return;}
         if(directKinds.Contains(kind)){StartDirect(kind,index);return;}
         if(kind=="Loft"){StartLoft(index);return;}
         PartStep step;
@@ -98,10 +101,12 @@ partial class Contour {
         var e=feature;featureTimer.Stop();
         if(apply&&!e.Apply.Enabled){e.Update();if(e.Preview==null)return;}
         feature=null;view.Capture=false;
+        if(e.Step.Form.Datum!=null){hoverEdge=null;hoverVertex=null;over=0;}
         if(apply){Push();FinishSketch(e.Preview);}else Choose(0);
     }
     void FeatureInspector(){
         var e=feature;var step=e.Step;var f=step.Form;
+        if(f.Datum!=null){DatumInspector(e);return;}
         if(f.Direct!=null){DirectInspector(e);return;}
         if(f.Kind=="Loft"){LoftInspector(e);return;}
         bool shell=f.Kind=="Shell",mirror=f.Kind=="Mirror",rev=f.Kind=="Revolve",circle=f.Kind=="Circular";
@@ -124,8 +129,13 @@ partial class Contour {
         var keys=body.Bodies.Keys.ToArray();
         var target=rev||shell||e.Index>=0?null:Options("Тяло",keys.Select(k=>"Тяло "+k).ToArray(),Array.IndexOf(keys,f.Body));
         if(shell)PartNote(f.Opening==null?"Посочете и щракнете върху плоското лице, което да се премахне.":"Отворено лице на тяло "+f.Body,64);
-        var axis=shell?null:Options(mirror?"Равнина":rev?"Ос в скицата":"Ос",
-            mirror?["YZ","XZ","XY"]:rev?["X  ·  по ширината","Y  ·  по височината"]:["X","Y","Z"],f.Axis);
+        var refs=Part.Steps.Take(e.Index<0?Part.Steps.Count:e.Index)
+            .Where(s=>!s.Suppressed&&s.Form?.Datum is {} d&&(mirror?d.Plane:d.Axis)).ToArray();
+        string[] standard=mirror?["YZ","XZ","XY"]:rev?["X  ·  по ширината","Y  ·  по височината"]:["X","Y","Z"];
+        int selected=f.ReferenceId>0?standard.Length+Array.FindIndex(refs,s=>s.Id==f.ReferenceId):f.Axis;
+        var axis=shell?null:Options(mirror?"Равнина":"Ос",
+            [..standard,..refs.Select(s=>$"D{s.Id} · {OperationName(s)}")],selected);
+        bool Custom()=>axis!=null&&axis.SelectedIndex>=standard.Length;
         var amount=Input(shell?"Дебелина навътре (мм)":mirror?"Координата на равнината (мм)":rev||circle?"Ъгъл (°)":"Стъпка (мм)",step.Depth);
         e.Amount=amount;
         var count=circle||f.Kind=="Linear"?Input("Брой с оригинала",f.Count):null;
@@ -133,10 +143,19 @@ partial class Contour {
         var second=circle?Input("Център 2 (мм)",f.Second):null;
         if(circle){
             var hint=Caption("",218);
-            void Hint()=>hint.Text="Координати на центъра   "+new[]{"Y, Z","X, Z","X, Y"}[axis.SelectedIndex];
+            void Hint()=>hint.Text=Custom()?"Център от конструктивната ос":"Координати на центъра   "+new[]{"Y, Z","X, Z","X, Y"}[axis.SelectedIndex];
             Hint();axis.SelectedIndexChanged+=(_,_)=>Hint();right.Controls.Add(hint);
         }
-        if(rev)PartNote("Оста е успоредна на избраната посока. Дръжте профила от едната ѝ страна.",74);
+        if(axis!=null){
+            void RefreshReference(){
+                if(offset!=null)offset.Enabled=!Custom();
+                if(second!=null)second.Enabled=!Custom();
+                if(mirror){amount.Enabled=!Custom();e.Amount=Custom()?null:amount;e.Label=Rectangle.Empty;}
+                view.Invalidate();
+            }
+            axis.SelectedIndexChanged+=(_,_)=>RefreshReference();RefreshReference();
+        }
+        if(rev)PartNote("Изберете ос в равнината на скицата. Дръжте профила от едната ѝ страна.",74);
         e.Note=Caption("",218,82);right.Controls.Add(e.Note);
         e.Apply=ActionButton("Приложи","\uE73E",216,()=>EndForm(true),true);right.Controls.Add(e.Apply);
         right.Controls.Add(ActionButton("Отказ","\uE711",216,()=>EndForm(false)));
@@ -147,9 +166,10 @@ partial class Contour {
                 if(shell&&f.Opening==null)throw new InvalidOperationException("Изберете лице.");
                 double n=count==null?2:Read(count);
                 if(n!=Math.Truncate(n)||n<2||n>100)throw new InvalidOperationException("Броят трябва да е цяло число от 2 до 100.");
-                var next=step with{Depth=Read(amount),Form=f with{
-                    Axis=axis?.SelectedIndex??0,Count=(int)n,Body=target==null?f.Body:keys[target.SelectedIndex],
-                    Offset=offset==null?0:Read(offset),Second=second==null?0:Read(second)}};
+                var next=step with{Depth=mirror&&Custom()?step.Depth:Read(amount),Form=f with{
+                    ReferenceId=Custom()?refs[axis.SelectedIndex-standard.Length].Id:0,Opening=shell?f.Opening:null,
+                    Axis=Custom()?0:axis?.SelectedIndex??0,Count=(int)n,Body=target==null?f.Body:keys[target.SelectedIndex],
+                    Offset=offset==null||Custom()?0:Read(offset),Second=second==null||Custom()?0:Read(second)}};
                 var steps=Part.Steps.ToList();
                 if(e.Index<0)steps.Add(next);else steps[e.Index]=next;
                 e.Preview=BuildPart(steps);

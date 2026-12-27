@@ -11,6 +11,7 @@ record EdgeTreatment(bool Bevel,EdgeRef[] Edges);
 
 sealed partial class PartBody {
     public readonly Dictionary<EdgeRef,Vector3[]> Rims=[];
+    public readonly Dictionary<EdgeRef,DatumPick> CircleRims=[];
     // Use body-local bounds so moving or resizing a block preserves its edges.
     void VisitEdges(string id,Action<EdgeRef,TopoDS_Edge,BRepAdaptor_Curve> visit){
         var box=new OCC.Core.Bnd.Bnd_Box();
@@ -39,6 +40,10 @@ sealed partial class PartBody {
                 pts[i]=new((float)p.X(),(float)p.Y(),(float)p.Z());
             }
             Rims[key]=pts;
+            if(c.GetType()==OCC.Core.GeomAbs.GeomAbs_CurveType.GeomAbs_Circle){
+                var circle=c.Circle();var p=circle.Location();var d=circle.Axis().Direction();
+                CircleRims[key]=new(new(p.X(),p.Y(),p.Z()),new(d.X(),d.Y(),d.Z()),circle.Radius());
+            }
         });
     }
     public void Treat(PartStep s){

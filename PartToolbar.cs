@@ -44,14 +44,14 @@ partial class Contour {
         if(Part==null)return;
         partTools.Enabled=feature==null;
         formsTool.Visible=inModel&&pull==null&&rim==null;
-        formsTool.Enabled=!reviewing&&(SelectingRegions?SelectedKeys.Length>0:body?.Bodies.Count>0||Part.Steps.Any(IsSourceSketch));
+        formsTool.Enabled=!reviewing&&(!SelectingRegions||SelectedKeys.Length>0);
         bool model=inModel&&!reviewing&&pull==null&&!SelectingRegions&&rim==null;
         filletTool.Visible=bevelTool.Visible=inModel&&body?.Bodies.Count>0&&!SelectingRegions&&pull==null;
         filletTool.Enabled=bevelTool.Enabled=model;
         filletTool.Chosen=rim?.Bevel==false;bevelTool.Chosen=rim?.Bevel==true;
         finishTool.Visible=!inModel;
         sketchTool.Visible=inModel;
-        sketchesTool.Visible=inModel&&Part.Draft==null&&Part.Steps.Any(s=>s.Import==null);
+        sketchesTool.Visible=inModel&&Part.Draft==null&&Part.Steps.Any(IsSourceSketch);
         sketchesTool.Enabled=model||Reusing&&pull==null;
         sketchesTool.Chosen=Reusing;sketchesTool.Invalidate();
         parameterTool.Enabled=model;
@@ -66,10 +66,10 @@ partial class Contour {
         addTool.Invalidate();cutTool.Invalidate();
     }
     void StartFeature(bool cut){
-        if(pull!=null||reviewing||cut&&StepCount==0)return;
+        if(pull!=null||reviewing||cut&&!HasProfileSteps)return;
         if(inModel&&!SelectingRegions){StartSketch(cut);return;}
         if(SelectingRegions&&SelectedKeys.Length==0)return;
-        if(!inModel&&(doc.list.Count>1||StepCount==0&&doc.list.Count>0||Part.Editing&&Part.Steps[StepCount].Regions!=null)){
+        if(!inModel&&(doc.list.Count>1||!HasProfileSteps&&doc.list.Count>0||Part.Editing&&Part.Steps[StepCount].Regions!=null)){
             requestedCut=cut;CompleteSketch();return;
         }
         view.Focus();requestedCut=cut;Extrude(cut);

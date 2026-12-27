@@ -140,6 +140,12 @@ partial class Contour {
             if(modelDrag==MouseButtons.None){
                 int cube=CubeHit(e.Location);
                 if(cube!=cubeHover){cubeHover=cube;view.Invalidate();}
+                if(feature?.Step.Form.Datum is {} datum&&datum.Inputs.Length<datum.Required&&cube==0){
+                    if(datum.Points)DrawOrHitRims(e.Location,true);
+                    else if(datum.Kind is "Path" or "Holes")hoverEdge=DrawOrHitRims(e.Location);
+                    else over=PartHit(e.Location);
+                    view.Invalidate();return;
+                }
                 if(CanManipulate&&HoverAxis(e.Location,cube!=0))return;
                 if(cube==0&&SpecialPick){FilterHover(e.Location);return;}
                 int hit=cube!=0||pull!=null?0:PartHit(e.Location);

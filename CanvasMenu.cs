@@ -105,7 +105,7 @@ partial class Contour {
                 StartFeature(cut);
             }
             Add("Изтегли",()=>Use(false),hit>0||SelectedKeys.Length>0);
-            Add("Изрежи",()=>Use(true),StepCount>0&&(hit>0||SelectedKeys.Length>0));
+            Add("Изрежи",()=>Use(true),HasProfileSteps&&(hit>0||SelectedKeys.Length>0));
             Add("Избери всички",SelectVisibleAreas);
             Add(Reusing?"Към детайла":"Редактирай контурите",Reusing?HideSketches:EditContours);
         }else if(reviewing)Add("Целият детайл",()=>SelectOperation(-1));

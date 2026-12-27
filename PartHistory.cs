@@ -30,6 +30,7 @@ partial class Contour {
 
     static PartStep Attach(PartStep s,PartBody result,List<Support> sources){
         var f=s.Plane;
+        if(f.DatumId>0)return s with{Plane=OnDatum(DatumSource(result,f.DatumId),s.Width,s.Height)};
         var link=f.Link;
         if(link==null&&f.Name=="Лице"&&!result.Resolved.Any(x=>x.Import!=null))link=Locate(sources,f);
         if(link==null)return s;
@@ -57,6 +58,15 @@ partial class Contour {
                 var s=input.Id==0?input with{Id=i}:input;
                 if(result.Resolved.Any(o=>o.Id==s.Id)||s.Id<1)throw new InvalidDataException();
                 if(s.Suppressed){result.Resolved.Add(s);continue;}
+                if(s.Form?.Datum is {} datum){
+                    result.Resolved.Add(s with{Plane=BuildDatum(datum,result,sources)});continue;
+                }
+                if(s.Form is {ReferenceId:>0} form){
+                    var reference=DatumSource(result,form.ReferenceId);
+                    if(form.Kind=="Mirror"?!reference.Form.Datum.Plane:!reference.Form.Datum.Axis)
+                        throw new InvalidOperationException("Неподходяща конструкция за операцията.");
+                    s=s with{Form=form with{Opening=reference.Plane}};
+                }
                 if(s.Import!=null){
                     if(i!=1||s.Import.Mesh&&all.Length!=1)throw new InvalidOperationException("Невалидна основа.");
                     result.ImportGeometry(s.Import);result.Resolved.Add(s);continue;
@@ -118,6 +128,8 @@ partial class Contour {
                 sources.AddRange(Supports(s,paths));
                 result.Resolved.Add(s);
             }
+            if(result.Faces.Count==0&&result.Resolved.Any(x=>x.Form?.Datum!=null&&!x.Suppressed))
+                result.Extent=new(200,140,100);
             if(stepOutput!=null)result.WriteStep(stepOutput);
             if(inspect!=null)inspect(result);
             else if(measure)result.MeasureDrawing();

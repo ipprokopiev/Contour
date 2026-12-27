@@ -74,7 +74,7 @@ partial class Contour {
         if(apply){Push();FinishSketch(e.Result);}else Choose(0);
     }
     EdgeRef DrawOrHitRims(Point? point=null,bool vertices=false){
-        var e=rim??new RimEdit{Base=body,Selected=pickedEdges,Hot=hoverEdge};
+        var e=rim??new RimEdit{Base=feature?.DirectBase??body,Selected=pickedEdges,Hot=hoverEdge};
         var (r,d,z,k)=view.Basis(e.Base,yaw,elevation,modelZoom);
         Vector2 Project(Vector3 w){
             var v=(w-e.Base.Center)*k;
