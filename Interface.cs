@@ -144,6 +144,8 @@ partial class Contour {
         AddTool(4,"Влачете между два ъгъла. Синята точка прихваща връх или център на кръг.");
         AddTool(5,"Влачете от центъра. Броят страни се променя вдясно.");
         AddTool(6,"Влачете между началната и крайната точка.");
+        extraButton=ActionButton("Още инструменти ▾","",168,ExtraMenu,false,false);
+        extraButton.Margin=new Padding(1,2,1,1);left.Controls.Add(extraButton);
         left.Controls.Add(Rule(154));
         AddTool(7,"Изберете един или няколко ъгъла за закръгляне.");
         AddTool(8,"Изберете един или няколко ъгъла за фаска.");
@@ -195,12 +197,14 @@ partial class Contour {
         }
         for(int j=0;j<doc.list.Count;j++){
             int i=j,t=(int)doc.list[i]["t"];
-            var row=Btn(names[t]+" "+(i+1),()=>{
+            var row=Btn(ShapeName(doc.list[i])+" "+(i+1),()=>{
                 if(!inModel&&AdditiveSelection)ToggleMark(i);else Choose(0,i);
             },180);
             help.SetToolTip(row,"Ctrl или Shift + щракване за групов избор.");
             row.Chosen=Marked(i);row.Quiet=true;row.IconId=t;row.Height=36;row.Margin=new Padding(2,0,2,0);
-            row.Enabled=AcceptItem(t);
+            if(t==9){row.IconId=-1;row.Symbol="\uE70F";}
+            if(doc.list[i].GetValueOrDefault("guide")==1)row.ForeColor=muted;
+            row.Enabled=AcceptItem(doc.list[i]);
             right.Controls.Add(LockRow(row,i));
         }
     }

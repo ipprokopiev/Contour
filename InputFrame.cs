@@ -33,6 +33,7 @@ sealed class InputFrame:Panel{
 partial class Contour{
     double[] AskValues(string title,string[] fields,double[] values,Func<double[],bool> valid,string note){
         bool converting=title=="От скица към ламарина";bool creating=fields.Length>=2&&!converting&&title!="Равнина спрямо лице"&&title!="Положение на детайла"&&title!="Връзка по геометрия"&&title!="Граници на движение"&&title!="Преместване";
+        if(title==ExtraName(Extra.Linear)||title==ExtraName(Extra.Circular)||title=="Точка от кривата")creating=false;
         int offset=creating?80:60;
         int bottom=offset+fields.Length*48;
         int explanation=note!=null?68:0;

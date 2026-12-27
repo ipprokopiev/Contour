@@ -51,7 +51,7 @@ partial class Contour {
             for(int j=0;old.SketchSource==0&&j<old.Items.Count;j++){
                 int i=j;var item=old.Items[i];int t=TypeOf(item);
                 foreach(var k in item.Keys.Where(k=>labels.ContainsKey(k)||IsCornerKey(k))){
-                    string caption=$"{names[t]} {i+1} · {FieldName(item,k)}";
+                    string caption=$"{ShapeName(item)} {i+1} · {FieldName(item,k)}";
                     Add(ItemKey(item,k),caption,s=>s.Items[i][k]);
                 }
             }

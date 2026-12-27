@@ -61,7 +61,7 @@ partial class Contour {
             }else if(i>=0||corner!=null){
                 Choose(0,i);
                 var o=Selected??doc.Fields();
-                Header(i<0?(Part==null?"Лист":"Рамка"):$"{names[TypeOf(o)]} {i+1}");
+                Header(i<0?(Part==null?"Лист":"Рамка"):$"{ShapeName(o)} {i+1}");
                 if(!OwnerLocked(i)){
                     if(CornerCount(o)>0){
                         void CornerTool(int mode){Choose(mode);if(corner!=null)PickCorner(pt,mode);}

@@ -53,6 +53,8 @@ partial class Contour {
         }
         if(!inModel){
             foreach(var (id,b) in tools)Button(b,SketchKey(id));
+            foreach(var mode in Enum.GetValues<Extra>().Skip(1))
+                if(mode!=Extra.Project||Part?.Draft!=null&&body?.Rims.Count>0)Add(Keys.None,ExtraName(mode),()=>StartExtra(mode));
             Add(Keys.D,"Редактирай размер",FocusSize);
             Add(Keys.M,"Премести избора",MoveSketchSelection);
             if(doc.metal!=null)Add(Keys.None,"3D изглед",()=>SwitchMetalView(true));

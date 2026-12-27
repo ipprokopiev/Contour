@@ -7,7 +7,7 @@ partial class Contour {
         var clear=ActionButton("","\uE711",36,()=>Choose(0));
         clear.Left=182;clear.Height=36;clear.AccessibleName="Изчисти избора";
         help.SetToolTip(clear,"Изчисти избора   ·   Esc");heading.Controls.Add(clear);right.Controls.Add(heading);
-        var source=Caption($"Образец   ·   {names[TypeOf(Selected)]} {sel+1}",220,26);
+        var source=Caption($"Образец   ·   {ShapeName(Selected)} {sel+1}",220,26);
         source.ForeColor=sideB;right.Controls.Add(source);
         LinkPanel(true);
         if(!GroupWritable){

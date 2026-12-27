@@ -52,6 +52,8 @@ partial class Contour {
             }
             for(int i=0;i<doc.list.Count;i++){
                 var o=doc.list[i];int t=TypeOf(o);
+                if(o.GetValueOrDefault("guide")==1)continue;
+                if(t==9){foreach(var edge in CurveEdges(o,"curve"))Edge(edge);continue;}
                 if(t==1){Entity("CIRCLE","CUT");Start(o["x"],o["y"]);Pair(40,o["d"]/2);}
                 else if(t==2){
                     var ends=Geometry(o);

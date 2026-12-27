@@ -31,6 +31,14 @@ partial class Contour {
             }
             if(TypeOf(o) is 1 or 6)Check(o["x"],o["y"]);
             if(TypeOf(o)==6)Check(o["x2"],o["y2"]);
+            if(TypeOf(o)==9){
+                foreach(var pt in ControlsOf(o))Check(pt.x,pt.y);
+                if(CurveOf(o)==CurveType.Ellipse){
+                    foreach(int sign in new[]{-1,1}){
+                        Check(o["x"]+sign*o["w"]/2,o["y"]);Check(o["x"],o["y"]+sign*o["h"]/2);
+                    }
+                }
+            }
             for(int i=0;i<CornerCount(o);i++){
                 var vertex=AtVertex(o,i);
                 var (radius,cut,other)=Existing(o,i);

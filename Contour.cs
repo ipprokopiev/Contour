@@ -66,7 +66,7 @@ partial class Contour:Form {
  FlowLayoutPanel right=Column(DockStyle.Right,265),left=Column(DockStyle.Left,195);
  Label status=new(){Dock=DockStyle.Bottom,Height=34,TextAlign=ContentAlignment.MiddleLeft};
  static Color navy=Color.FromArgb(30,39,54),blue=Color.FromArgb(0,100,219),pale=Color.FromArgb(227,239,255),paper=Color.FromArgb(241,244,248);
- string[] names=["Избор","Кръг","Сгъвка","Прорез","Правоъгълник","Многоъгълник","Права линия","Закръгляне","Фаска"];
+ static readonly string[] names=["Избор","Кръг","Сгъвка","Прорез","Правоъгълник","Многоъгълник","Права линия","Закръгляне","Фаска","Крива"];
  Dictionary<string,string> labels=new(){{"w","Ширина"},{"h","Височина"},{"x","X"},{"y","Y"},{"d","Диаметър"},{"r","Радиус"},{"n","Страни"},{"a","Ъгъл °"},{"x2","X₂"},{"y2","Y₂"},{"r0","R горе ляво"},{"r1","R горе дясно"},{"r2","R долу дясно"},{"r3","R долу ляво"}};
  static FlowLayoutPanel Column(DockStyle side,int width)=>new SidePanel(){Dock=side,Width=width,AutoScroll=true,BackColor=Color.White,Padding=new Padding(11,10,7,10),FlowDirection=FlowDirection.TopDown,WrapContents=false};
  static Label Title(string s,int w,int size=11)=>new(){Text=s,Width=w,Height=44,TextAlign=ContentAlignment.MiddleLeft,Font=Ui(size+4,true)};
@@ -81,7 +81,7 @@ partial class Contour:Form {
     BuildEditor();
     BuildViewBar();
     labels["thickness"]="Дебелина";labels["bendRadius"]="Вътрешен радиус";labels["kFactor"]="K-фактор";
-    view.Render=()=>{Draw();DrawSnap();if(!inModel)DrawSelection();DrawPickedPoint();DrawInspection();};
+    view.Render=()=>{Draw();DrawExtra();DrawSnap();if(!inModel)DrawSelection();DrawPickedPoint();DrawInspection();};
     view.MouseLeave+=(_,_)=>{SetHover(null);SetSnap(null);ClearFilterHover();if(over!=0||cubeHover!=0||hotSide!=0){over=cubeHover=hotSide=0;view.Invalidate();}};
     view.MouseWheel+=(_,e)=>ZoomAt(e.Location,e.Delta);
     view.MouseDown+=(_,e)=>{
@@ -255,6 +255,7 @@ partial class Contour:Form {
  }
  bool Valid(Item o){
     if(!o.ContainsKey("t")||!o.ContainsKey("x")||!o.ContainsKey("y"))return false;
+    if(o["t"]==9)return ValidCurve(o);
     return o["t"] switch{1=>o["d"]>0,2 or 6=>o.ContainsKey("x2")&&o.ContainsKey("y2")&&(o["t"]==6||o.ContainsKey("a")),3 or 4=>o["w"]>0&&o["h"]>0,5=>o["r"]>0&&o["n"]>=3&&o["n"]<=100&&o["n"]%1==0,_=>false};
  }
  readonly Stack<string> redo=new();
@@ -271,6 +272,10 @@ partial class Contour:Form {
     if(navMode!=null&&k==Keys.Escape){SetNavigation(null);return true;}
     if(!editor.Visible&&k==(Keys.Control|Keys.O)){LoadFile();return true;}
     if(editor.Visible){
+        if(extra!=Extra.None){
+            if(k==Keys.Escape){Choose(0);return true;}
+            if(k==Keys.Enter&&extra==Extra.Spline){FinishSpline(false);return true;}
+        }
         if(inspection!=null){
             if(k==Keys.Escape||k==Keys.I&&(m.LParam.ToInt64()&(1L<<30))==0){EndInspection();return true;}
             if(k==Keys.Home){Fit();return true;}
@@ -303,7 +308,7 @@ partial class Contour:Form {
             return true;
         }
         if(!inModel&&k==(Keys.Control|Keys.A)&&!right.ContainsFocus&&!dragging&&radiusDrag==null){
-            SelectItems(Enumerable.Range(0,doc.list.Count).Where(i=>AcceptItem(TypeOf(doc.list[i]))));return true;
+            SelectItems(Enumerable.Range(0,doc.list.Count).Where(i=>AcceptItem(doc.list[i])));return true;
         }
         if(pull!=null){
             if(k==Keys.Escape){ClosePull(false);return true;}
@@ -343,6 +348,7 @@ partial class Contour:Form {
     Push();RemoveSketchItem(sel);Choose(0);
  }
  void Choose(int t,int index=-1,List<int> marks=null){
+    StopExtra();
     inspection=null;
     if(t>0)lastSketchCommand=t;
     hotSide=0;
@@ -391,7 +397,7 @@ partial class Contour:Form {
     var o=Selected??doc.Fields();
     Dictionary<string,TextBox> cornerInputs=[];
     Dictionary<string,TextBox> fields=[];
-    string title=sel<0?(doc.metal==null?"Лист":"Ламарина"):names[(int)o["t"]]+" "+(sel+1);
+    string title=sel<0?(doc.metal==null?"Лист":"Ламарина"):ShapeName(o)+" "+(sel+1);
     if(Part!=null&&sel<0)title="Рамка";
     if(FullFold(o))title=AlongX(o)?"Сгъвка по X":"Сгъвка по Y";
     bool locked=OwnerLocked(sel);
@@ -449,6 +455,7 @@ partial class Contour:Form {
             Width=218,Height=76,ForeColor=muted,Font=Ui(13)});
     }
     right.Controls.Add(error);
+    if(!locked&&TypeOf(o)==9&&CurveOf(o) is (CurveType.Spline or CurveType.Arc))EditCurvePoints(o);
     LinkPanel(true);LinkPanel(false);
     if(Part==null)MetalControls(o,locked);
     if(sel>=0){
@@ -517,6 +524,7 @@ partial class Contour:Form {
     int t=TypeOf(o);double x=o.GetValueOrDefault("x"),y=o.GetValueOrDefault("y");
     if(FullFold(o))return FoldEnds(o,FoldContour(o,FlatBox(),Outline(doc.Fields(),-1)));
     if(t is 2 or 6)return [ScreenPt(x,y),ScreenPt(o["x2"],o["y2"])];
+    if(t==9)return CurvePoints(o).Select(v=>ScreenPt(v.x,v.y)).ToArray();
     if(t is 0 or 4 or 5)return Outline(o,owner);
     if(t==1){
         double r=o["d"]/2;
@@ -573,7 +581,14 @@ partial class Contour:Form {
     void Plot(Item o,bool active,int owner=-2){
         if(AwaitingAxis&&o==Selected)return;
         var pts=FullFold(o)?FoldEnds(o,FoldContour(o,box,sheet)):Geometry(o,owner);int t=TypeOf(o);Color c=active?blue:navy;
-        if(t==2){
+        if(o.GetValueOrDefault("guide")==1){
+            for(int j=0;j<pts.Length-(OpenPath(o)?1:0);j++){
+                var a=pts[j];var b=pts[(j+1)%pts.Length];double length=Math.Max(1,Math.Sqrt(Dist2(a,b)));
+                PointF At(double u)=>new((float)(a.X+(b.X-a.X)*u/length),(float)(a.Y+(b.Y-a.Y)*u/length));
+                for(double u=0;u<length;u+=Math.Max(12,length/1000))view.Line(active?blue:muted,At(u),At(Math.Min(u+7,length)));
+            }
+        }else if(t==9)view.PathGL(ClosedCurve(o)?2:3,c,pts,active?3:2);
+        else if(t==2){
             var a=pts[0];var b=pts[1];double len=Math.Sqrt(Math.Pow(b.X-a.X,2)+Math.Pow(b.Y-a.Y,2));
             PointF At(double i)=>new((float)(a.X+(b.X-a.X)*i/len),(float)(a.Y+(b.Y-a.Y)*i/len));
             for(double i=0;i<len;i+=Math.Max(12,len/2000))view.Line(active?blue:Color.Chocolate,At(i),At(Math.Min(i+7,len)));
@@ -637,7 +652,7 @@ partial class Contour:Form {
     if(t==0){
         index=ItemAt(pos);
     }else{
-        if(t==4||Part!=null&&t is 1 or 3 or 5 or 6){
+        if(t is 4 or 6||Part!=null&&t is 1 or 3 or 5){
             rectStart=SnapTo(pos)??(down.X,down.Y);
             down=new((float)rectStart.X,(float)rectStart.Y);
         }
@@ -648,7 +663,7 @@ partial class Contour:Form {
             foldPress=pos;
         }else if(!Inside(down)&&!(t==4&&snap.HasValue))return;
         Push();index=doc.list.Count;doc.list.Add(Make(t,down));
-        if(t==4||Part!=null&&t is 1 or 3 or 5 or 6){doc.list[index]["x"]=rectStart.X;doc.list[index]["y"]=rectStart.Y;}
+        if(t is 4 or 6||Part!=null&&t is 1 or 3 or 5){doc.list[index]["x"]=rectStart.X;doc.list[index]["y"]=rectStart.Y;}
     }
     Choose(0,index);
     if(index>=0&&!drop&&!Locked(Selected)){original=new(Selected);drawTool=t;moved=false;dragging=true;view.Capture=true;}
@@ -658,7 +673,7 @@ partial class Contour:Form {
  void Motion(Point pos){
     var p=World(pos);
     if(!dragging){
-        if(tool==4||Part!=null&&tool is 1 or 3 or 5 or 6)SnapTo(pos);
+        if(tool is 4 or 6||Part!=null&&tool is 1 or 3 or 5)SnapTo(pos);
         bool label=DimensionAt(pos)!=null||rx.Contains(pos)||ry.Contains(pos);
         if(label&&Locked(Selected)){SetHover(null);view.Cursor=Cursors.No;return;}
         SetHover(!Multi&&!label&&(tool==0||CornerMode)?NearestCorner(pos):null);
@@ -693,7 +708,7 @@ partial class Contour:Form {
             else foldPosition.Text=Num(FoldOffset(o));
             break;
         case 6:
-            var lineEnd=Part!=null?SnapTo(pos)??(p.X,p.Y):(X:(double)p.X,Y:(double)p.Y);
+            var lineEnd=SnapTo(pos)??(p.X,p.Y);
             o["x2"]=lineEnd.X;o["y2"]=lineEnd.Y;break;
         case 4:
             var end=SnapTo(pos)??(p.X,p.Y);

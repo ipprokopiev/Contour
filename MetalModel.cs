@@ -189,7 +189,7 @@ partial class Contour {
             ox=oy=0;scale=8;
             PathD PathOf(Item o)=>new(Geometry(o).Select(p=>new PointD(p.X/scale,p.Y/scale)));
             sheet.Add(PathOf(doc.Fields()));
-            foreach(var o in doc.list)if(TypeOf(o) is 1 or 3 or 4 or 5)holes.Add(PathOf(o));
+            foreach(var o in doc.list)if(o.GetValueOrDefault("guide")!=1&&!OpenPath(o))holes.Add(PathOf(o));
         }finally{(ox,oy,scale)=camera;}
         var contours=Clipper.Difference(sheet,holes,FillRule.NonZero,4);
         if(across.Count==0)return new MetalModel(contours,sides,m,false,doc.w);

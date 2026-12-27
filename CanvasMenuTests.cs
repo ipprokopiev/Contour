@@ -1,5 +1,6 @@
 partial class Contour {
     void TestCanvasMenu(){
+        TestCurveUI();
         ToolStripMenuItem Find(ContextMenuStrip menu,string name)=>menu.Items.OfType<ToolStripMenuItem>().Single(i=>i.Text==name);
         void Run(Point p,string name){
             using var menu=CanvasMenu(p);

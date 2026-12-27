@@ -31,12 +31,18 @@ partial class Contour {
     static List<List<Segment>> Profiles(PartStep s){
         List<List<Segment>> paths=[];
         static bool Near(PointD a,PointD b,double eps=1e-8)=>Math.Abs(a.x-b.x)<eps&&Math.Abs(a.y-b.y)<eps;
-        var lines=new List<(Item Item,int Index)>();
+        var lines=new List<List<Segment>>();
         for(int k=0;k<Math.Max(1,s.Items.Count);k++){
             var o=s.Items.Count==0?s.Frame:s.Items[k];
             int t=TypeOf(o);
+            if(o.GetValueOrDefault("guide")==1)continue;
+            if(t==9){
+                var edges=CurveEdges(o,(ClosedCurve(o)?"9.":"line.")+o.GetValueOrDefault("uid",k+1));
+                if(ClosedCurve(o))paths.Add(edges);else lines.Add(edges);
+                continue;
+            }
             if(t==6){
-                if(!IsGuide(s.Items,s.Links,k))lines.Add((o,k));
+                if(!IsGuide(s.Items,s.Links,k))lines.Add([new(new(o["x"],o["y"]),new(o["x2"],o["y2"]),"line."+o.GetValueOrDefault("uid",k+1))]);
                 continue;
             }
             List<Segment> loop=[];
@@ -73,19 +79,17 @@ partial class Contour {
             }
             paths.Add(loop);
         }
-        PointD End(Item l,bool last)=>new(l[last?"x2":"x"],l[last?"y2":"y"]);
         while(lines.Count>0){
-            var first=lines[0];lines.RemoveAt(0);
-            string LineKey((Item Item,int Index) l)=>"line."+l.Item.GetValueOrDefault("uid",l.Index+1);
-            List<Segment> loop=[new(End(first.Item,false),End(first.Item,true),LineKey(first))];
+            var loop=lines[0];lines.RemoveAt(0);
             while(!Near(loop[^1].B,loop[0].A,.001)){
                 var b=loop[^1].B;
-                int idx=lines.FindIndex(l=>Near(b,End(l.Item,false),.001)||Near(b,End(l.Item,true),.001));
+                int idx=lines.FindIndex(l=>Near(b,l[0].A,.001)||Near(b,l[^1].B,.001));
                 if(idx<0)throw new InvalidOperationException("Свържете краищата на правите линии в затворен контур.");
                 var next=lines[idx];lines.RemoveAt(idx);
-                loop.Add(new(b,End(next.Item,Near(b,End(next.Item,false),.001)),LineKey(next)));
+                if(!Near(b,next[0].A,.001))next=next.AsEnumerable().Reverse().Select(e=>e with{A=e.B,B=e.A}).ToList();
+                next[0]=next[0] with{A=b};loop.AddRange(next);
             }
-            if(loop.Count<3)throw new InvalidOperationException("Контурът изисква поне три върха.");
+            if(loop.Count<3&&!loop.Any(e=>e.Arc!=null))throw new InvalidOperationException("Контурът изисква поне три върха.");
             loop[^1]=loop[^1] with{B=loop[0].A};paths.Add(loop);
         }
         // Keep legacy sketches unchanged unless the outer region was chosen.

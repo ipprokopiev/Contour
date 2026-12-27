@@ -74,9 +74,9 @@ partial class Contour {
         b.AccessibleName="Филтър за избор · "+PickName(filter);
         help.SetToolTip(b,b.AccessibleName);b.Invalidate();
     }
-    bool AcceptItem(int t)=>SelectionKind switch{
-        PickKind.Points=>false,PickKind.Lines=>t==6,PickKind.Circles=>t==1,
-        PickKind.Profiles=>t is 1 or 3 or 4 or 5,PickKind.Folds=>t==2,_=>true
+    bool AcceptItem(Dictionary<string,double> item)=>SelectionKind switch{
+        PickKind.Points=>false,PickKind.Lines=>TypeOf(item)==6,PickKind.Circles=>TypeOf(item)==1,
+        PickKind.Profiles=>!OpenPath(item),PickKind.Folds=>TypeOf(item)==2,_=>true
     };
     bool AcceptComponent(int id)=>id>0&&(SelectionKind switch{
         PickKind.Free=>!Parts[id-1].Fixed,PickKind.Fixed=>Parts[id-1].Fixed,_=>true

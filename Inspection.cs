@@ -32,6 +32,7 @@ partial class Contour {
         menu.Show(inspectButton,new Point(0,0),ToolStripDropDownDirection.AboveRight);
     }
     void StartInspection(InspectKind kind,Point? initial=null){
+        StopExtra();
         if(!inspectButton.Enabled||!CanUseCommands())return;
         if(CornerMode&&corners.Count!=0){status.Text="    Приложете или отменете редакцията на ъглите.";return;}
         view.Focus();SetSnap(null);

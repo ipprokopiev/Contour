@@ -11,6 +11,9 @@ partial class Contour {
         string key=x?"x":"y";
         double origin=item[key];
         switch(TypeOf(item)){
+            case 9:
+                var values=CurvePoints(item).Select(p=>x?p.x:p.y).ToArray();
+                return new(values.Min(),values.Max());
             case 1:return new(origin-item["d"]/2,origin+item["d"]/2);
             case 2:case 6:
                 double end=item[key+"2"];return new(Math.Min(origin,end),Math.Max(origin,end));
@@ -51,7 +54,8 @@ partial class Contour {
         item[k]+=delta;
         if(item.ContainsKey(k+"2"))item[k+"2"]+=delta;
     }
-    bool SameKind=>group.All(i=>TypeOf(doc.list[i])==TypeOf(Selected));
+    bool SameKind=>Selected!=null&&group.All(i=>TypeOf(doc.list[i])==TypeOf(Selected)&&
+        (TypeOf(Selected)!=9||CurveOf(doc.list[i])==CurveOf(Selected)));
     bool HasFolds=>group.Any(i=>FullFold(doc.list[i]));
     bool ParallelFolds=>FullFold(Selected)&&group.All(i=>FullFold(doc.list[i])&&AlongX(doc.list[i])==AlongX(Selected));
     bool GroupWritable=>group.Skip(1).All(i=>!OwnerLocked(i));
@@ -77,6 +81,7 @@ partial class Contour {
                 double cx=SketchSpan(item,true).Center,cy=SketchSpan(item,false).Center;
                 // Keep identity and location separate from the copied geometry.
                 bool ShapeKey(string key)=>key is "x" or "y" or "x2" or "y2" or "w" or "h" or "d" or "r" or "n"
+                    ||key is "curve" or "count" or "closed"||key.StartsWith("px")||key.StartsWith("py")
                     ||IsCornerKey(key)||key.StartsWith('s')&&int.TryParse(key.AsSpan(1),out _);
                 foreach(var k in item.Keys.Where(ShapeKey).ToArray())item.Remove(k);
                 foreach(var (k,v) in source)if(ShapeKey(k))item[k]=v;
