@@ -170,6 +170,7 @@ partial class Contour {
             right.Controls.Add(ActionButton("Към детайла","\uE72B",218,HideSketches,false,false));
         }else{
             if(Part.Editing)right.Controls.Add(ApplySketchButton());
+            else right.Controls.Add(ActionButton("Запази само скицата","",218,SaveSection,false,false));
             PartNote("Щракнете за избор на една или повече области. Влачете избрана област за дълбочина.",88);
             right.Controls.Add(ActionButton("Редактирай скицата","\uE70F",220,EditContours,false,false));
         }

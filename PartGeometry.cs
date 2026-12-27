@@ -32,6 +32,8 @@ record SketchPlane(string Name,P3 Origin,P3 U,P3 V,FaceLink Link=null){
 [JsonConverter(typeof(JsonStringEnumConverter<BodyMode>))]
 enum BodyMode { Auto,New,Join,Cut,Intersect }
 record PartStep(SketchPlane Plane,double Width,double Height,List<Item> Items,double Depth,bool Cut,Item Frame){
+    [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingDefault)]
+    public bool SketchOnly{get;init;}
     [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)]
     public PullSpec Spec{get;init;}
     [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)]

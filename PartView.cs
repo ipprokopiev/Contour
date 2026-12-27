@@ -56,6 +56,8 @@ partial class Contour {
             row.Height=52;row.Chosen=i==activeStep;row.Name="step"+i;
             row.Detail=s.Import!=null?"Внесена основа":s.Suppressed?"Потисната":s.Form is {} f?Num(s.Depth)+(f.Kind is "Circular" or "Revolve"?"°":" мм")+(f.Kind is "Circular" or "Linear"?"   ×   "+f.Count:""):s.Treatment!=null?$"{Num(s.Depth)} мм   ·   {s.Treatment.Edges.Length} ръба":(s.Through?"Проходен":$"{Num(s.Inward?-s.Depth:s.Depth)} мм")+"   ·   "+
                 (s.SketchSource!=0?$"скица D{s.SketchSource}":s.Plane.Link is {} l?$"върху D{l.Source}":s.Plane.Name);
+            if(!s.Suppressed&&s.SketchOnly)row.Detail=s.Plane.Name+"   ·   Само скица";
+            if(!s.Suppressed&&s.Form?.Kind=="Loft")row.Detail=$"{s.Form.Sections.Length} профила · {ModeName(s.Mode)}";
             row.Margin=new Padding(1,1,1,1);right.Controls.Add(row);
         }
     }
@@ -92,9 +94,9 @@ partial class Contour {
             planeCards.Clear();view.Grid(0,0);
             view.LabelAt(Parts.Count==0?"Добавете детайл от панела вдясно":"Всички детайли са скрити",view.Width/2,view.Height/2,Color.White,navy);return;
         }
-        if(body.Faces.Count==0&&pull==null&&!SelectingRegions){view.Grid(0,0);DrawPlanes();return;}
+        if(body.Faces.Count==0&&pull==null&&!SelectingRegions&&feature?.Preview==null){view.Grid(0,0);DrawPlanes();return;}
         var shown=hotBody!=null?body:pull?.Result??(pullTimer.Enabled?pull?.LastValid:null)??body;
-        if(shown.Faces.Count==0&&!SelectingRegions&&pull==null){
+        if(shown.Faces.Count==0&&!SelectingRegions&&pull==null&&feature?.Preview==null){
             view.LabelAt("Проверете скицата и дълбочината",view.Width/2,view.Height/2,Color.White,warning);return;
         }
         var camera=SelectingRegions?regionView.Camera:jointMode?.Camera??pull?.Camera??shown;

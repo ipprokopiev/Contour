@@ -70,9 +70,9 @@ sealed partial class PartBody {
             // Unite all profiles before taking the common volume. Sequential
             // intersections would discard disjoint profiles from other sketches.
             foreach(var (step,paths) in batch){
-                if(paths.Count==0||Math.Abs(step.Depth)<.001)
+                if(step.Form?.Kind!="Loft"&&(paths.Count==0||Math.Abs(step.Depth)<.001))
                     throw new InvalidOperationException("Необходим е затворен контур с валидна дълбочина.");
-                var next=Tool(step,paths);
+                var next=step.Form?.Kind=="Loft"?LoftShape(step.Form):Tool(step,paths);
                 if(tool==null)tool=next;
                 else{
                     using(next){

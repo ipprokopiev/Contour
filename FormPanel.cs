@@ -2,6 +2,7 @@ partial class Contour {
     sealed class FeatureEdit {
         public int Index;
         public PartStep Step;
+        public PartStep DraftSection;
         public PartBody Preview;
         public Label Note;
         public SoftButton Apply;
@@ -16,7 +17,8 @@ partial class Contour {
         var e=feature;
         if(e.Amount==null||e.Step.Form is {Kind:"Shell",Opening:null})return;
         string value=Parse(e.Amount.Text,out var size)?Num(size):"…";
-        e.Label=view.LabelAt("↕  "+value+(e.Angle?"°":" мм"),view.Width/2,view.Height-40,blue,Color.White,view.AxisFont);
+        string prefix=e.Step.Form.Kind=="Loft"?"↕  Последен профил   ":"↕  ";
+        e.Label=view.LabelAt(prefix+value+(e.Angle?"°":" мм"),view.Width/2,view.Height-40,blue,Color.White,view.AxisFont);
         if(e.Press==null)e.Scale=e.Angle?1:1/Math.Max(.01,view.Basis(camera,yaw,elevation,modelZoom).Factor);
     }
     bool FeatureDown(MouseEventArgs mouse){
@@ -38,6 +40,8 @@ partial class Contour {
     readonly System.Windows.Forms.Timer featureTimer=new(){Interval=220};
     void FeatureMenu(){
         var menu=new ContextMenuStrip{Font=Ui(15)};
+        var loft=menu.Items.Add("Преход между профили (Loft)",null,(_,_)=>StartForm("Loft"));
+        loft.Enabled=!Part.Editing&&(SelectingRegions||Part.Steps.Any(IsSourceSketch));
         if(SelectingRegions&&SelectedKeys.Length>0){
             foreach(var kind in new[]{"Hole","Counter","Sink","Tap","Stud","Sweep"}){
                 bool cut=kind is not ("Stud" or "Sweep");
@@ -57,6 +61,7 @@ partial class Contour {
         menu.Show(formsTool,0,formsTool.Height);
     }
     void StartForm(string kind,int index=-1){
+        if(kind=="Loft"){StartLoft(index);return;}
         PartStep step;
         if(index>=0)step=Part.Steps[index];
         else if(kind=="Revolve"){
@@ -86,6 +91,7 @@ partial class Contour {
     }
     void FeatureInspector(){
         var e=feature;var step=e.Step;var f=step.Form;
+        if(f.Kind=="Loft"){LoftInspector(e);return;}
         bool shell=f.Kind=="Shell",mirror=f.Kind=="Mirror",rev=f.Kind=="Revolve",circle=f.Kind=="Circular";
         right.Controls.Add(Title(f.Title,218,14));
         void Changed(object sender,EventArgs args){

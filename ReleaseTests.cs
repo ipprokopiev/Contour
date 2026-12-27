@@ -5,6 +5,7 @@ partial class Contour {
     static void ReleaseTests(){
         using var app=new Contour();
         app.TestAdvanced();
+        app.TestLoft();
         foreach(var name in new[]{"Планка.2","Планка.2.json","Планка.2.CNTR1","Планка.2.JSON.cntr1"})
             if(ProjectPath(name)!="Планка.2.cntr1")throw new Exception("Project extension");
         if(app.tools.ContainsKey(3)||!app.tools.ContainsKey(4))

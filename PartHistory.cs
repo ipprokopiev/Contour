@@ -61,6 +61,10 @@ partial class Contour {
                     if(i!=1||s.Import.Mesh&&all.Length!=1)throw new InvalidOperationException("Невалидна основа.");
                     result.ImportGeometry(s.Import);result.Resolved.Add(s);continue;
                 }
+                if(s.Form?.Kind=="Loft"){
+                    result.Apply([(s,[])]);result.Finish();result.Resolved.Add(s);
+                    continue;
+                }
                 if(s.Form is {Kind:not "Revolve"}){
                     result.FormBody(s);result.Finish();result.Resolved.Add(s);values["D"+s.Id]=s.Depth;
                     continue;
@@ -100,6 +104,10 @@ partial class Contour {
                    Math.Abs(s.Plane.U.Length()-1)>.000001||Math.Abs(s.Plane.V.Length()-1)>.000001||
                    Math.Abs(s.Plane.U.Dot(s.Plane.V))>.000001)throw new InvalidOperationException("Невалидни размери на скицата.");
                 var paths=Profiles(s);
+                if(s.SketchOnly){
+                    if(paths.Count==0)throw new InvalidOperationException("Скицата няма затворен контур.");
+                    result.Resolved.Add(s);continue;
+                }
                 batch.Add((s,paths));
                 if(s.Batch==0||pos+1==all.Length||all[pos+1].Batch!=s.Batch||
                     all[pos+1].Suppressed){

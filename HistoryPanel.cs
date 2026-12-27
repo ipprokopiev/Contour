@@ -1,6 +1,6 @@
 partial class Contour {
     static string OperationName(PartStep s)=>!string.IsNullOrWhiteSpace(s.Name)?s.Name:s.Spec!=null?s.Spec.Title:s.Import!=null?"Импорт STEP":s.Form!=null?s.Form.Title:s.Treatment is {} t?t.Bevel?"Фаска":"Закръгляне":
-        s.Mode switch{BodyMode.Auto=>"Изтегляне",BodyMode.Cut=>"Изрез",_=>ModeName(s.Mode)};
+        s.SketchOnly?"Скица":s.Mode switch{BodyMode.Auto=>"Изтегляне",BodyMode.Cut=>"Изрез",_=>ModeName(s.Mode)};
     void SelectOperation(int index,bool previewOnly=false){
         ResetFilter();
         if(reviewing||previewOnly)body=BuildPart(Part.Steps.Take(previewOnly?index+1:Part.Steps.Count));
@@ -11,7 +11,7 @@ partial class Contour {
     }
     void ApplyHistory(List<PartStep> steps,Dictionary<string,string> parameters,int select){
         var next=BuildPart(steps,parameters);
-        if(steps.Count!=0&&next.Planes.Count==0)throw new InvalidOperationException("Оставете поне една активна операция.");
+        if(steps.Count!=0&&next.Faces.Count==0&&!steps.Any(s=>s.SketchOnly&&!s.Suppressed))throw new InvalidOperationException("Оставете поне една активна операция.");
         Push();
         Part.Parameters=parameters;Adopt(next);body=next;
         reviewing=false;SelectOperation(select);

@@ -9,7 +9,10 @@ using OCC.Core.TopoDS;
 using OCC.Core.BRepAdaptor;
 
 record FormFeature(string Kind,string Body,int Axis,double Offset,int Count,double Second=0,SketchPlane Opening=null){
-    public string Title=>Kind switch{"Revolve"=>"Завъртане","Shell"=>"Кухо тяло","Mirror"=>"Огледално копие","Linear"=>"Линеен масив",_=>"Кръгов масив"};
+    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public LoftSection[] Sections{get;init;}
+    public bool Ruled{get;init;}
+    public string Title=>Kind switch{"Loft"=>"Преход (Loft)","Revolve"=>"Завъртане","Shell"=>"Кухо тяло","Mirror"=>"Огледално копие","Linear"=>"Линеен масив",_=>"Кръгов масив"};
 }
 
 sealed partial class PartBody {
