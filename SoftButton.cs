@@ -23,10 +23,15 @@ class SoftButton:Button {
         using var font=new Font("Segoe MDL2 Assets",size,FontStyle.Regular,GraphicsUnit.Pixel);
         TextRenderer.DrawText(g,code,font,rect,color,TextFormatFlags.NoPadding|TextFormatFlags.VerticalCenter|TextFormatFlags.HorizontalCenter);
     }
-    static void DrawTool(Graphics g,int id,Color color,int x,int y,int size){
+    protected static void DrawTool(Graphics g,int id,Color color,int x,int y,int size){
         var state=g.Save();g.TranslateTransform(x,y);g.ScaleTransform(size/24f,size/24f);
         using var p=new Pen(color,1.8f){LineJoin=LineJoin.Round,StartCap=LineCap.Round,EndCap=LineCap.Round};
         switch(id){
+            case 15:case 16:
+                if(id==16){g.TranslateTransform(24,0);g.ScaleTransform(-1,1);}
+                g.DrawLine(p,4,4,4,20);
+                using(var arrow=new SolidBrush(color))g.FillPolygon(arrow,new Point[]{new(7,12),new(19,4),new(19,20)});
+                break;
             case 11:
                 g.DrawEllipse(p,7,7,10,10);
                 g.DrawArc(p,1,7,22,10,175,310);

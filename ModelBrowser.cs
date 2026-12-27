@@ -27,7 +27,7 @@ partial class Contour {
     }
     // A single click can rebuild the entire inspector. Wait for the second
     // mouse click before replacing its target. Keyboard commands stay immediate.
-    sealed class BrowserRow(Action select,Action edit):SoftButton {
+    class BrowserRow(Action select,Action edit):SoftButton {
         readonly System.Windows.Forms.Timer wait=new(){Interval=SystemInformation.DoubleClickTime};
         bool mouse;
         protected override void OnMouseDown(MouseEventArgs e){

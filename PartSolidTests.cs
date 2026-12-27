@@ -20,6 +20,21 @@ partial class Contour {
         Undo();CheckVolume(body,Math.PI*270000);
         doc=TwoPlates();history.Clear();redo.Clear();Open();Fit();view.Refresh();
         var beforeBrowsing=JsonSerializer.Serialize(doc);
+        if(!timeline.Visible||timeline.Top<view.Bottom||stages.Controls.Count!=2)throw new Exception("Timeline layout");
+        int snapshots=history.Count;
+        ((SoftButton)stages.Controls["stage1"]).PerformClick();view.Refresh();
+        if(!reviewing||activeStep!=0||!nextStage.Enabled||previousStage.Enabled||body.Bodies.Count!=1)
+            throw new Exception("Timeline first");
+        nextStage.PerformClick();view.Refresh();
+        if(reviewing||activeStep!=1||body.Bodies.Count!=2)throw new Exception("Timeline next");
+        previousStage.PerformClick();lastStage.PerformClick();
+        if(reviewing||activeStep!=-1||body.Bodies.Count!=2)throw new Exception("Timeline full");
+        firstStage.PerformClick();Message escape=default;ProcessCmdKey(ref escape,Keys.Escape);
+        if(reviewing||body.Bodies.Count!=2||history.Count!=snapshots||JsonSerializer.Serialize(doc)!=beforeBrowsing)
+            throw new Exception("Timeline changed history");
+        stages.Width=54;ShowStages(0);pageForward.PerformClick();
+        if(stages.Controls["stage2"]==null||!pageBack.Visible)throw new Exception("Timeline paging");
+        pageBack.PerformClick();RefreshTimeline();
         yaw=0;elevation=Math.PI/2;
         var centerPixel=new Point(view.Width/2,view.Height/2);
         if(body.Planes[PartHit(centerPixel)-1].BodyKey!="2")throw new Exception("Top plate");

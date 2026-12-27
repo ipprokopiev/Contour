@@ -40,6 +40,7 @@ partial class Contour {
         doc=new(){w=100,h=60,list=[CircleAt(20,30,10),CircleAt(80,30,10)]};Open();Fit();view.Refresh();
         var original=JsonSerializer.Serialize(doc);
         if(viewBar.Visible)throw new Exception("View toolbar in sketch");
+        if(timeline.Visible)throw new Exception("Timeline in sketch");
         StartInspection(InspectKind.Centers);
         InspectAt(Point.Round(ScreenPt(20,30)));InspectAt(Point.Round(ScreenPt(80,30)));view.Refresh();
         if(inspection.Result?.Value!=60||!view.Ready)throw new Exception("2D centers");
@@ -55,6 +56,7 @@ partial class Contour {
         Fit();view.Refresh();
         original=JsonSerializer.Serialize(doc);
         StartInspection(InspectKind.Section);view.Refresh();
+        if(timeline.Visible)throw new Exception("Timeline during inspection");
         var grip=Slice.Handle;
         if(!SectionDown(new(MouseButtons.Left,1,(int)grip.X,(int)grip.Y,0)))throw new Exception("Section grip");
         var target=grip+Vector2.Normalize(Slice.Axis)*20;
@@ -72,6 +74,7 @@ partial class Contour {
         if(inspection!=null||!partTools.Enabled||!inModel)throw new Exception("Exit inspection");
         doc=new(){part=new(){Components=[new("A",source),new("B",source,new(125,0,0))]}};
         Open();Fit();yaw=0;elevation=Math.PI/2;view.Refresh();
+        if(timeline.Visible)throw new Exception("Timeline in assembly");
         ProcessCmdKey(ref msg,Keys.I);
         var scale3=view.Basis(body,yaw,elevation,modelZoom).Factor;
         foreach(int sign in new[]{-1,1})InspectAt(new(view.Width/2+sign*(int)(62.5*scale3),view.Height/2));

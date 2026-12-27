@@ -120,7 +120,8 @@ partial class Contour {
         inspectButton=ActionButton("Проверка ▾","",116,InspectionMenu);
         inspectButton.Dock=DockStyle.Right;help.SetToolTip(inspectButton,"Измерване   ·   I");
         foot.Controls.AddRange([status,position,inspectButton,commands,ZoomButton(-1),zoomValue,ZoomButton(1)]);
-        editor.Controls.AddRange([view,left,right,partTools,foot,bar]);Controls.AddRange([editor,home]);LayoutBar();
+        editor.Controls.AddRange([view,timeline,left,right,partTools,foot,bar]);Controls.AddRange([editor,home]);LayoutBar();
+        BuildTimeline();
         BuildPartTools();
         left.BackColor=secondary;
         left.Controls.Add(Caption("  Инструменти",165,32));
@@ -156,6 +157,7 @@ partial class Contour {
         inspectButton.Chosen=inspection!=null;inspectButton.Invalidate();
         commands.Enabled&=inspection==null;
         if(doc.metal==null&&Part==null)inModel=false;
+        RefreshTimeline();
         PlaceViewBar();
         partTools.Visible=Part!=null&&body?.MeshOnly!=true;left.Visible=Part==null||!inModel;
         exchangeButton.Enabled=pull==null&&rim==null&&feature==null&&extension==null&&!reviewing&&!SelectingRegions;
