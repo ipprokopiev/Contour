@@ -63,8 +63,10 @@ partial class Contour {
         CommitAssembly(box.part.Components,2,true);BeginJoint(null);
         if(!jointMode.Faces.Any(f=>f.Owner==1)||!jointMode.Faces.Any(f=>f.Owner==2))throw new Exception("Sheet faces");
         EndJoint(false);
+        TestMechanismUI();
     }
     void TestJointGeometry(){
+        TestMechanisms();
         TestTravel();
         var hole=Block(0) with{Id=2,Cut=true,Items=[CircleAt(70,30,12)]};
         Sheet support=new(){part=new(){Steps=[Block(0) with{Id=1},hole]}};

@@ -1,0 +1,310 @@
+{
+  "w": 300,
+  "h": 200,
+  "list": [],
+  "part": {
+    "Components": [
+      {
+        "Name": "Основа",
+        "Fixed": true,
+        "Source": {
+          "w": 60,
+          "h": 60,
+          "list": [],
+          "part": {
+            "Steps": [
+              {
+                "Id": 1,
+                "Plane": {
+                  "Name": "XY",
+                  "Origin": {
+                    "X": -30,
+                    "Y": -30,
+                    "Z": 0
+                  },
+                  "U": {
+                    "X": 1,
+                    "Y": 0,
+                    "Z": 0
+                  },
+                  "V": {
+                    "X": 0,
+                    "Y": 1,
+                    "Z": 0
+                  }
+                },
+                "Width": 60,
+                "Height": 60,
+                "Items": [
+                  {
+                    "t": 1,
+                    "x": 30,
+                    "y": 30,
+                    "d": 56
+                  }
+                ],
+                "Depth": 10,
+                "Cut": false,
+                "Frame": {
+                  "w": 60,
+                  "h": 60
+                }
+              },
+              {
+                "Id": 2,
+                "Plane": {
+                  "Name": "XY",
+                  "Origin": {
+                    "X": -30,
+                    "Y": -30,
+                    "Z": 10
+                  },
+                  "U": {
+                    "X": 1,
+                    "Y": 0,
+                    "Z": 0
+                  },
+                  "V": {
+                    "X": 0,
+                    "Y": 1,
+                    "Z": 0
+                  }
+                },
+                "Width": 60,
+                "Height": 60,
+                "Items": [
+                  {
+                    "t": 1,
+                    "x": 30,
+                    "y": 30,
+                    "d": 16
+                  }
+                ],
+                "Depth": 14,
+                "Cut": false,
+                "Frame": {
+                  "w": 60,
+                  "h": 60
+                }
+              }
+            ],
+            "NextId": 3
+          }
+        }
+      },
+      {
+        "Name": "Рамо",
+        "Parent": 1,
+        "Source": {
+          "w": 120,
+          "h": 30,
+          "list": [],
+          "part": {
+            "Steps": [
+              {
+                "Id": 1,
+                "Plane": {
+                  "Name": "XY",
+                  "Origin": {
+                    "X": -60,
+                    "Y": -15,
+                    "Z": 0
+                  },
+                  "U": {
+                    "X": 1,
+                    "Y": 0,
+                    "Z": 0
+                  },
+                  "V": {
+                    "X": 0,
+                    "Y": 1,
+                    "Z": 0
+                  }
+                },
+                "Width": 120,
+                "Height": 30,
+                "Items": [],
+                "Depth": 12,
+                "Cut": false,
+                "Frame": {
+                  "w": 120,
+                  "h": 30
+                }
+              },
+              {
+                "Id": 2,
+                "Plane": {
+                  "Name": "XY",
+                  "Origin": {
+                    "X": -60,
+                    "Y": -15,
+                    "Z": 0
+                  },
+                  "U": {
+                    "X": 1,
+                    "Y": 0,
+                    "Z": 0
+                  },
+                  "V": {
+                    "X": 0,
+                    "Y": 1,
+                    "Z": 0
+                  }
+                },
+                "Width": 120,
+                "Height": 30,
+                "Items": [
+                  {
+                    "t": 1,
+                    "x": 15,
+                    "y": 15,
+                    "d": 16.4
+                  },
+                  {
+                    "t": 1,
+                    "x": 105,
+                    "y": 15,
+                    "d": 12.4
+                  }
+                ],
+                "Depth": 12,
+                "Cut": true,
+                "Frame": {
+                  "w": 120,
+                  "h": 30
+                }
+              }
+            ],
+            "NextId": 3
+          }
+        },
+        "Joint": {
+          "Moving": {
+            "Normal": {
+              "X": 0,
+              "Y": 0,
+              "Z": 1
+            },
+            "Point": {
+              "X": -45,
+              "Y": 0,
+              "Z": 6
+            },
+            "Radius": 8.2
+          },
+          "Target": {
+            "Normal": {
+              "X": 0,
+              "Y": 0,
+              "Z": 1
+            },
+            "Point": {
+              "X": 0,
+              "Y": 0,
+              "Z": 17
+            },
+            "Radius": 8
+          },
+          "Twist": 30,
+          "Travel": {
+            "Kind": "Revolute",
+            "Min": -90,
+            "Max": 90
+          }
+        }
+      },
+      {
+        "Name": "Щифт",
+        "Parent": 2,
+        "Source": {
+          "w": 20,
+          "h": 20,
+          "list": [],
+          "part": {
+            "Steps": [
+              {
+                "Id": 1,
+                "Plane": {
+                  "Name": "XY",
+                  "Origin": {
+                    "X": -10,
+                    "Y": -10,
+                    "Z": 0
+                  },
+                  "U": {
+                    "X": 1,
+                    "Y": 0,
+                    "Z": 0
+                  },
+                  "V": {
+                    "X": 0,
+                    "Y": 1,
+                    "Z": 0
+                  }
+                },
+                "Width": 20,
+                "Height": 20,
+                "Items": [
+                  {
+                    "t": 1,
+                    "x": 10,
+                    "y": 10,
+                    "d": 12
+                  }
+                ],
+                "Depth": 40,
+                "Cut": false,
+                "Frame": {
+                  "w": 20,
+                  "h": 20
+                }
+              }
+            ],
+            "NextId": 2
+          }
+        },
+        "Joint": {
+          "Moving": {
+            "Normal": {
+              "X": 0,
+              "Y": 0,
+              "Z": 1
+            },
+            "Point": {
+              "X": 0,
+              "Y": 0,
+              "Z": 20
+            },
+            "Radius": 6
+          },
+          "Target": {
+            "Normal": {
+              "X": 0,
+              "Y": 0,
+              "Z": 1
+            },
+            "Point": {
+              "X": 45,
+              "Y": 0,
+              "Z": 6
+            },
+            "Radius": 6.2
+          },
+          "Travel": {
+            "Kind": "Slider",
+            "Min": -12,
+            "Max": 12,
+            "Drive": {
+              "Source": 2,
+              "Input": 0,
+              "Output": 0,
+              "Ratio": 0.1,
+              "Origin": 30,
+              "Base": 0
+            }
+          }
+        }
+      }
+    ]
+  }
+}

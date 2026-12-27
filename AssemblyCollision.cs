@@ -32,20 +32,54 @@ partial class Contour {
     }
 
     ContactPair? LimitMotion(JointSession session,ref Component desired){
-        if(!session.StopAtContact||session.Candidate is not {} start||desired.Joint.Travel is not {} travel||
+        if(session.Candidate is not {} start||desired.Joint.Travel is not {} travel||
            start.Joint.Travel?.Kind!=travel.Kind||start.Joint.Flip!=desired.Joint.Flip)return null;
+        if(start.Joint.Travel.Drive!=travel.Drive||start.Joint.Travel.Bearing!=travel.Bearing)return null;
         var goal=desired;
-        double angle=goal.Joint.Twist-start.Joint.Twist,shift=goal.Gap-start.Gap;
+        double turn=goal.Joint.Twist-start.Joint.Twist,distance=goal.Gap-start.Gap;
+        double u=goal.Joint.U-start.Joint.U,v=goal.Joint.V-start.Joint.V;
+        double angle=Math.Abs(turn),shift=Math.Abs(distance);
+        if(travel.Kind==TravelKind.Ball)angle+=Math.Abs(u)+Math.Abs(v);
+        else shift+=Math.Abs(u)+Math.Abs(v);
         if(angle==0&&shift==0)return null;
-        Component At(double t)=>goal with{Gap=start.Gap+t*shift,Joint=goal.Joint with{Twist=start.Joint.Twist+t*angle,Travel=null}};
-        var hit=SweepAssembly(session.Id,session.Original,angle,shift,At,out double fraction);
+        Component At(double t)=>goal with{Gap=start.Gap+t*distance,Joint=goal.Joint with{
+            Twist=start.Joint.Twist+t*turn,U=start.Joint.U+t*u,V=start.Joint.V+t*v}};
+        // All couplings are affine. Propagate unclamped increments to find
+        // the first limit, including limits on a downstream mechanism.
+        var changes=new Dictionary<(int,int),(double Start,double Delta)>();
+        var sweepRange=travel;
+        for(int k=0;k<travel.Count();k++){
+            double from=travel.Position(start,k);
+            changes[(session.Id,k)]=(from,travel.Position(goal,k)-from);
+            var r=travel.Range(k);
+            if(!r.Allows(from))sweepRange=sweepRange.WithRange(k,new(Math.Min(from,r.Min),Math.Max(from,r.Max)));
+        }
+        double limit=1;
+        for(int i=session.Id;i<Parts.Count;i++){
+            if(Parts[i].Joint?.Travel is not {Drive:{} drive} follower||
+                !changes.TryGetValue((drive.Source,drive.Input),out var input)||input.Delta==0)continue;
+            double initial=drive.Map(input.Start),delta=input.Delta*drive.Ratio;
+            changes[(i+1,drive.Output)]=(initial,delta);
+            var r=follower.Range(drive.Output);
+            limit=Math.Min(limit,Math.Max(0,((delta>0?r.Max:r.Min)-initial)/delta));
+            if(follower.Rotary(drive.Output))angle+=Math.Abs(delta);
+            else shift+=Math.Abs(delta);
+            if(follower.Kind==TravelKind.Screw)shift+=Math.Abs(delta*follower.Pitch/360);
+        }
+        if(limit<1)desired=At(limit);
+        if(!session.StopAtContact||limit==0)return null;
+        Component During(double t){
+            var c=At(t*limit);
+            return c with{Joint=c.Joint with{Travel=sweepRange}};
+        }
+        var hit=SweepAssembly(session.Id,session.Original,angle*limit,shift*limit,During,out double fraction,
+            changes.Count>travel.Count()||travel.Kind==TravelKind.Ball);
         if(hit==null)return null;
-        var limited=At(fraction);
-        desired=limited with{Joint=limited.Joint with{Travel=travel}};
-        if(!travel.Allows(travel.Position(desired)))desired=start;
+        desired=At(fraction*limit);
+        if(!travel.Valid(desired))desired=start;
         return hit;
     }
-    ContactPair? SweepAssembly(int id,PartBody original,double angle,double shift,Func<double,Component> at,out double fraction){
+    ContactPair? SweepAssembly(int id,PartBody original,double angle,double shift,Func<double,Component> at,out double fraction,bool coupled=false){
         fraction=1;
         // A rigid branch moves together. A bounds-based link can also change
         // its position relative to its parent when the parent rotates.
@@ -53,7 +87,8 @@ partial class Contour {
         branch[id]=id;
         for(int i=id+1;i<=Parts.Count;i++){
             int parent=branch[Parts[i-1].Parent];
-            if(parent!=0)branch[i]=angle!=0&&Parts[i-1].Joint==null?i:parent;
+            if(Parts[i-1].Joint?.Travel?.Drive is {} drive&&branch[drive.Source]!=0)branch[i]=i;
+            else if(parent!=0)branch[i]=angle!=0&&Parts[i-1].Joint==null?i:parent;
         }
         List<ContactPair> pairs=[];
         for(int i=1;i<branch.Length;i++)for(int j=1;j<branch.Length;j++)
@@ -91,12 +126,13 @@ partial class Contour {
             return true;
         }
         // One turn spans all possible poses of a purely rotary joint.
-        double span=shift==0&&Math.Abs(angle)>360?360/Math.Abs(angle):1;
+        double span=!coupled&&shift==0&&Math.Abs(angle)>360?360/Math.Abs(angle):1;
         // Bound chord error for long arms as well as limiting the angle.
         double radius=Math.Max(1,original.Extent.Length());
         double step=Math.Clamp(Math.Sqrt(8*.015/radius)*180/Math.PI,.25,2);
-        int segments=Math.Max(1,(int)Math.Ceiling(Math.Abs(angle)*span/step));
-        if(segments>1440)throw new InvalidOperationException("Променете отстоянието и ъгъла поотделно.");
+        double count=Math.Ceiling(Math.Abs(angle)*span/step);
+        if(!double.IsFinite(count)||count>1440)throw new InvalidOperationException("За проверка на контакт преместете механизма на по-малки стъпки.");
+        int segments=Math.Max(1,(int)count);
         var previous=initial;
         for(int i=1;i<=segments;i++){
             double t=span*i/segments;

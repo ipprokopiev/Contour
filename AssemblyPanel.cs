@@ -1,6 +1,13 @@
 using System.Text.Json;
 
 partial class Contour {
+    bool DrivesAnother(int id)=>Parts.Any(c=>c.Joint?.Travel?.Drive?.Source==id);
+    static Component AfterRemoval(Component c,int id){
+        if(c.Parent>id)c=c with{Parent=c.Parent-1};
+        if(c.Joint?.Travel is {Drive:{} drive} travel&&drive.Source>id)
+            c=c with{Joint=c.Joint with{Travel=travel with{Drive=drive with{Source=drive.Source-1}}}};
+        return c;
+    }
     void NewAssembly(){
         if(!CanReplaceSketch())return;
         doc=new(){part=new(){Components=[]}};documentName="Нова сглобка";
@@ -62,6 +69,7 @@ partial class Contour {
             int index=picked-1;
             var c=Parts[index];
             void Change(Component value){
+                if(value.Joint==null&&DrivesAnother(index+1)){status.Text="    Първо откачете задвижваните връзки.";return;}
                 var next=Parts.ToList();next[index]=value;CommitAssembly(next,index+1);
             }
             right.Controls.Add(Rule(216));
@@ -72,8 +80,9 @@ partial class Contour {
                 string[] dirs=["център","+X","+Y","+Z"];
                 var axis=dirs[Math.Abs(c.Direction)].Replace("+",c.Direction<0?"−":"+");
                 if(c.Joint is {} joint){
-                    string kind=joint.Travel?.Kind switch{
-                        TravelKind.Revolute=>"Въртене",TravelKind.Slider=>"Плъзгач",_=>joint.Target.Radius>0?"Съосност":"Лица"};
+                    string kind=joint.Travel?.Name()??(joint.Target.Radius>0?"Съосност":"Лица");
+                    if(joint.Travel?.Drive is {} drive)
+                        PartNote((drive.Gear()?"Зъбна предавка":"Свързано движение")+$" от №{drive.Source}",46);
                     PartNote($"{kind} към №{c.Parent}\n{Num(c.Gap)} мм   ·   {Num(joint.Twist)}°",51);
                     Button(joint.Travel==null?"Редактирай връзката":"Движение и граници…",()=>BeginJoint(c),joint.Travel!=null);
                 }else PartNote($"Към №{c.Parent}   ·   {axis}   ·   {Num(c.Gap)} мм",36);
@@ -121,10 +130,10 @@ partial class Contour {
                 CommitAssembly([..Parts,copy],Parts.Count+1,true);
             });
             Button("Премахни",()=>{
-                if(Parts.Any(q=>q.Parent==index+1)){
+                if(Parts.Any(q=>q.Parent==index+1)||DrivesAnother(index+1)){
                     MessageBox.Show(this,"Първо освободете връзките към този детайл.","Сглобка");return;
                 }
-                var next=Parts.Where((_,i)=>i!=index).Select(q=>q.Parent>index+1?q with{Parent=q.Parent-1}:q).ToList();
+                var next=Parts.Where((_,i)=>i!=index).Select(q=>AfterRemoval(q,index+1)).ToList();
                 CommitAssembly(next,0);
             });
         }

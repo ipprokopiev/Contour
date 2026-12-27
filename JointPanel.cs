@@ -4,7 +4,7 @@ partial class Contour {
     sealed class JointSession(PartBody original,int id){
         public PartBody Original=original;
         public Dictionary<int,Matrix4x4> Poses=[];
-        public int Id=id,First;
+        public int Id=id,First,Axis;
         public List<(int Owner,JointAnchor Anchor)> Faces=[default];
         public Component Candidate;
         public bool StopAtContact=true;
@@ -110,7 +110,7 @@ partial class Contour {
         if(s.First>0)Marker(s.First,blue);
         if(over>0&&over!=s.First){
             var f=s.Faces[over];
-            if(s.First==0?f.Owner==s.Id:f.Owner<s.Id&&(f.Anchor.Radius>0)==(s.Faces[s.First].Anchor.Radius>0))
+            if(s.First==0?f.Owner==s.Id:f.Owner<s.Id&&(f.Anchor.Radius==0||s.Faces[s.First].Anchor.Radius>0))
                 Marker(over,sideB);
         }
     }
@@ -123,20 +123,30 @@ partial class Contour {
             s.First=picked=hit;over=0;PanelFields();view.Invalidate();return;
         }
         var from=s.Faces[s.First].Anchor;
-        if(owner==0||owner>=s.Id||(from.Radius>0)!=(anchor.Radius>0)){
+        if(owner==0||owner>=s.Id||from.Radius==0&&anchor.Radius>0){
             status.Text="    Изберете същия тип повърхност върху по-ранен детайл.";return;
         }
-        PreviewJoint(Parts[s.Id-1] with{Parent=owner,Direction=0,Gap=0,Joint=new(from,anchor)});
+        var link=new Joint(from,anchor);
+        if(from.Radius>0&&anchor.Radius==0)link=link with{Travel=new(TravelKind.Slot,-50,50)};
+        PreviewJoint(Parts[s.Id-1] with{Parent=owner,Direction=0,Gap=0,Joint=link});
     }
     void PreviewJoint(Component c,bool live=false){
         var s=jointMode;
         ContactPair? collision;
-        try{collision=LimitMotion(s,ref c);}
-        catch(InvalidOperationException ex){status.Text="    "+ex.Message;return;}
-        var next=Parts.ToList();next[s.Id-1]=c;
+        PartBody preview;
+        try{
+            if(DrivesAnother(s.Id)&&Parts[s.Id-1].Joint.Travel.Kind!=c.Joint.Travel?.Kind)
+                throw new InvalidOperationException("Първо откачете задвижваните връзки.");
+            collision=LimitMotion(s,ref c);
+            var next=Parts.ToList();next[s.Id-1]=c;
+            preview=Assemble(new(){Components=next});c=next[s.Id-1];
+        }catch(Exception ex) when(ex is InvalidOperationException or InvalidDataException){
+            if(!live)PanelFields();
+            status.Text="    "+ex.Message;return;
+        }
         if(live)s.Camera??=body;
         else{s.Camera=null;s.Move=null;}
-        body=Assemble(new(){Components=next});s.Candidate=c;
+        body=preview;s.Candidate=c;
         picked=s.Id;over=0;
         if(!live)PanelFields();
         if(collision is {} hit){
@@ -164,22 +174,24 @@ partial class Contour {
         if(s.Candidate is {} c){
             var j=c.Joint;
             PartNote($"Към №{c.Parent}   {Parts[c.Parent-1].Name}",42);
-            PartNote(j.Target.Radius>0?$"Съосност   ·   Ø{Num(j.Moving.Radius*2)} / Ø{Num(j.Target.Radius*2)} мм":"Съвпадение на центровете на плоски лица",54);
+            PartNote(j.Target.Radius>0?$"Съосност   ·   Ø{Num(j.Moving.Radius*2)} / Ø{Num(j.Target.Radius*2)} мм":
+                j.Moving.Radius>0?"Ос на щифта към центъра на опорното лице":"Опори в центровете на плоските лица",54);
             JointMotionControls(c);
-            Button("Отстояние и ъгъл…",()=>{
+            if(j.Travel==null||j.Travel is {Kind:TravelKind.Slider or TravelKind.Revolute,Drive:null})Button("Отстояние и ъгъл…",()=>{
                 var current=s.Candidate;
                 var t=j.Travel;
                 var v=Ask("Връзка по геометрия",["Отстояние (мм)","Завъртане (°)"],[current.Gap,current.Joint.Twist],
-                    a=>t==null||t.Allows(a[t.Kind==TravelKind.Slider?0:1]),t==null?"Отстоянието се измерва по нормалата или оста на второто лице.":
+                    a=>t==null||t.Range(0).Allows(a[t.Kind==TravelKind.Slider?0:1]),t==null?"Отстоянието се измерва по нормалата или оста на второто лице.":
                     $"Допустим диапазон за {(t.Kind==TravelKind.Slider?"отстоянието":"ъгъла")} от {Num(t.Min)} до {Num(t.Max)}.");
                 if(v!=null)PreviewJoint(current with{Gap=v[0],Joint=current.Joint with{Twist=v[1]}});
             });
             Button("Обърни посоката",()=>PreviewJoint(s.Candidate with{Joint=s.Candidate.Joint with{Flip=!j.Flip}}));
             Button("Приложи",()=>EndJoint(true),true);
-            status.Text=(j.Travel==null?"    Преглед":"    Shift + влачене наляво / надясно за движение")+"   ·   Enter за прилагане   ·   Esc за отказ";
+            status.Text=(j.Travel==null?"    Преглед":j.Travel.Drive is {} d&&d.Output==s.Axis?
+                $"    Управлявайте от детайл №{d.Source}":"    Shift + влачене наляво / надясно за движение")+"   ·   Enter за прилагане   ·   Esc за отказ";
         }else{
             string hint=s.First==0?"Изберете плоско лице или цилиндрична стена на избрания детайл.":s.Faces[s.First].Anchor.Radius>0?
-                "Изберете цилиндрична стена на по-ранен детайл.":"Изберете плоско лице на по-ранен детайл.";
+                "Изберете цилиндър за съосност или плоско лице за щифт в канал на по-ранен детайл.":"Изберете плоско лице на по-ранен детайл.";
             right.Controls.Add(Caption(s.First==0?"1 от 2   ·   Подвижен детайл":"2 от 2   ·   Опорен детайл",216));
             PartNote(hint,100);status.Text="    "+hint;
         }

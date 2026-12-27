@@ -38,6 +38,22 @@ partial class Contour {
         midpoint=(min+max)*.5f;
         return new(size.X,size.Y,size.Z);
     }
+    static Component Follow(List<Component> items,int index,Component c){
+        if(c.Joint?.Travel is not {Drive:{} drive} t)return c;
+        if(drive.Source<1||drive.Source>index||items[drive.Source-1].Joint?.Travel is not {} input||
+            drive.Input<0||drive.Input>=input.Count()||drive.Output<0||drive.Output>=t.Count()||
+            !double.IsFinite(drive.Ratio)||drive.Ratio==0||drive.TeethIn<0||drive.TeethOut<0||
+            (drive.TeethIn==0)!=(drive.TeethOut==0)||drive.Gear()&&
+            (input.Axis(drive.Input)!=MotionAxis.Twist||t.Axis(drive.Output)!=MotionAxis.Twist||
+             Math.Abs(Math.Abs(drive.Ratio)-(double)drive.TeethIn/drive.TeethOut)>1e-8))
+            throw new InvalidDataException("Проверете водещата връзка и предавателното отношение.");
+        var source=items[drive.Source-1];
+        double value=drive.Map(input.Position(source,drive.Input));
+        var bounds=t.Range(drive.Output);
+        if(!double.IsFinite(value)||value<bounds.Min-1e-7||value>bounds.Max+1e-7)
+            throw new InvalidDataException($"Достигната е границата на задвижвания детайл №{index+1}.");
+        return t.At(c,value,drive.Output);
+    }
     PartBody Assemble(PartState state,bool includeHidden=false){
         if(state.Draft!=null||state.Editing||state.Steps.Count!=0)throw new InvalidDataException("Невалидна сглобка.");
         var items=state.Components;
@@ -46,14 +62,14 @@ partial class Contour {
         List<Vector3> midpoints=[];
         Vector3 lo=new(float.PositiveInfinity),hi=new(float.NegativeInfinity);
         for(int i=0;i<items.Count;i++){
-            var c=items[i];
+            var c=Follow(items,i,items[i]);
             if(c.Parent<0||c.Parent>i||c.Direction is < -3 or >3||c.Fixed&&c.Parent!=0||
                 !double.IsFinite(c.Gap)||!double.IsFinite(c.Rotation.Length()))
                 throw new InvalidDataException("Невалидна връзка между детайли.");
             var mesh=ComponentMesh(c.Source);
             if(c.Joint is {} joint){
                 if(c.Parent==0||!joint.Valid)throw new InvalidDataException("Невалидна интелигентна връзка.");
-                if(joint.Travel is {} travel&&!travel.Allows(travel.Position(c)))
+                if(joint.Travel is {} travel&&!travel.Valid(c))
                     throw new InvalidDataException("Проверете границите и положението на подвижната връзка.");
                 c=c with{Rotation=joint.Angles(items[c.Parent-1].Rotation)};
             }
@@ -66,7 +82,7 @@ partial class Contour {
                 var target=Vector3.Transform(link.Target.Point.Float()-ComponentMesh(parent.Source).Center,Orientation(parent.Rotation))-midpoints[j];
                 var delta=Vector3.Transform(link.Moving.Point.Float()-mesh.Center,rotation)-midpoint;
                 var normal=Vector3.TransformNormal(link.Target.Normal.Float(),Orientation(parent.Rotation));
-                var centerPoint=target-delta+normal*(float)c.Gap;
+                var centerPoint=target-delta+normal*(float)c.Gap+Vector3.TransformNormal(link.Offset(),Orientation(parent.Rotation));
                 items[i]=c=c with{Center=parent.Center+new P3(centerPoint.X,centerPoint.Y,centerPoint.Z)};
             }else if(c.Parent>0){
                 int j=c.Parent-1;
