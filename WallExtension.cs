@@ -127,17 +127,18 @@ partial class Contour {
             if(extension.Amount!=0){status.Text="    Приложете промяната или натиснете Esc за отказ.";return true;}
             EndExtension(false);
         }
-        if(extension==null){
-            extension=new WallEdit(edge.Value);
-            Choose(0);
-            status.Text="    Влачете ръба или задайте удължение в мм   ·   Enter за прилагане   ·   Esc за отказ";
-        }
+        if(extension==null)BeginWallExtension(edge.Value);
         var state=extension;
         state.Press=e.Location;state.Start=state.Amount;state.Axis=EdgeAxis(state.Edge);
         var factor=view.Basis(model,yaw,elevation,modelZoom).Factor;
         if(state.Axis.Length()<=factor*.03f)state.Axis=new Vector2(0,-factor);
         state.Dragging=true;view.Focus();view.Capture=true;view.Cursor=Cursors.SizeAll;
         return true;
+    }
+    void BeginWallExtension(FreeEdge edge){
+        extension=new WallEdit(edge);
+        Choose(0);
+        status.Text="    Влачете ръба или задайте удължение в мм   ·   Enter за прилагане   ·   Esc за отказ";
     }
     void EdgeMove(Point p){
         if(extension is {Dragging:true} s){

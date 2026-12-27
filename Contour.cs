@@ -84,6 +84,12 @@ partial class Contour:Form {
     view.MouseLeave+=(_,_)=>{SetHover(null);SetSnap(null);if(over!=0||cubeHover!=0||hotSide!=0){over=cubeHover=hotSide=0;view.Invalidate();}};
     view.MouseWheel+=(_,e)=>ZoomAt(e.Location,e.Delta);
     view.MouseDown+=(_,e)=>{
+        if(e.Button==MouseButtons.Right){
+            if(e.Button==Control.MouseButtons&&!dragging&&!panning&&selectionDrag==null&&radiusDrag==null){
+                view.Focus();menuPress=e.Location;menuPanning=false;view.Capture=true;
+            }
+            return;
+        }
         if(inModel){ModelDown(e);return;}
         if(selectionDrag!=null)return;
         if(e.Button==MouseButtons.Middle&&!dragging&&radiusDrag==null){
@@ -91,10 +97,26 @@ partial class Contour:Form {
         }else if(!panning&&e.Button==MouseButtons.Left)PointerDown(e.Location);
     };
     view.MouseMove+=(_,e)=>{
+        if(menuPress is {} start){
+            if(!menuPanning&&Dist2(start,e.Location)<16)return;
+            menuPanning=true;
+            if(inModel){
+                modelPan.X+=e.X-start.X;modelPan.Y+=e.Y-start.Y;
+                menuPress=e.Location;view.Cursor=Cursors.SizeAll;view.Invalidate();
+            }
+            return;
+        }
         if(inModel){ModelMove(e);return;}
         if(panning)Pan(e.Location);else PointerMove(e.Location);
     };
     view.MouseUp+=(_,e)=>{
+        if(e.Button==MouseButtons.Right){
+            if(menuPress is not {} start)return;
+            bool click=!menuPanning&&Dist2(start,e.Location)<16;
+            menuPress=null;view.Capture=false;view.Cursor=inModel?Cursors.Hand:tool==0?Cursors.Default:Cursors.Cross;
+            if(click)ShowCanvasMenu(e.Location);
+            return;
+        }
         if(inModel){if(Part!=null)PartMouseUp(e);else EdgeUp(e);view.Capture=false;return;}
         if(e.Button==MouseButtons.Left&&selectionDrag!=null){EndSelection(e.Location);return;}
         if(e.Button==MouseButtons.Left&&radiusDrag!=null){EndRadiusDrag(e.Location);return;}
@@ -108,6 +130,7 @@ partial class Contour:Form {
         }
     };
     view.MouseCaptureChanged+=(_,_)=>{
+        if(!view.Capture)menuPress=null;
         if(!view.Capture&&jointMode?.Drag!=null){jointMode.Drag=null;view.Cursor=Cursors.Hand;}
         if(!view.Capture&&feature?.Press!=null){feature.Press=null;feature.Update();}
         if(!view.Capture&&rim?.Pressed!=null){rim.Pressed=null;rim.Moving=false;UpdateRims();}
@@ -296,6 +319,7 @@ partial class Contour:Form {
     Push();RemoveSketchItem(sel);Choose(0);
  }
  void Choose(int t,int index=-1,List<int> marks=null){
+    if(t>0)lastSketchCommand=t;
     hotSide=0;
     group=marks is {Count:>1}?marks:[];
     if(!CornerMode||t is not (7 or 8)){corners.Clear();cornerText=null;chamferRatio=1;customSweep=null;}
@@ -353,7 +377,7 @@ partial class Contour:Form {
         var label=Title(FieldName(o,key),116,IsCornerKey(key)||key=="bendRadius"?9:10);label.Height=34;
         if(key=="x")label.ForeColor=Color.FromArgb(172,67,16);
         if(key=="y")label.ForeColor=sideB;
-        var box=new TextBox{Text=Num(FieldValue(o,key)),ReadOnly=locked,ForeColor=locked?muted:navy};
+        var box=new TextBox{Name="property_"+key,Text=Num(FieldValue(o,key)),ReadOnly=locked,ForeColor=locked?muted:navy};
         if(FullFold(o)&&key==PositionKey(o)){
             label.Text=ReferenceEdge(o)+" "+key.ToUpperInvariant();
             foldPosition=box;
@@ -672,6 +696,6 @@ partial class Contour:Form {
     foreach(int i in new[]{1,2,4,5,6}){Begin(new Point(view.Width/2,view.Height/2),i,true);view.Refresh();if(!view.Ready||!Valid(Selected))throw new Exception("OpenGL test");}
     MoveAxis("x",23.39);MoveAxis("y",22.61);view.Refresh();
     if(!view.Ready||rx.IsEmpty||Math.Abs(Selected["x2"]-53.39)>.001)throw new Exception("Move test");
-    Undo();TestCorners();TestDimensions();TestRadiusDrag();TestFolds();TestSnap();TestLocks();TestLayout();TestMetal();TestLinkUI();TestPartUI();TestAssembly(true);Close();
+    Undo();TestCorners();TestDimensions();TestRadiusDrag();TestFolds();TestSnap();TestLocks();TestLayout();TestMetal();TestLinkUI();TestPartUI();TestAssembly(true);TestCanvasMenu();Close();
  }
 }

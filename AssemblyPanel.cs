@@ -45,9 +45,13 @@ partial class Contour {
     void AssemblyPanel(){
         if(jointMode!=null){JointPanel();return;}
         right.Controls.Add(Title($"Сглобка   ·   {Parts.Count}",218,15));
-        void Button(string text,Action run,bool primary=false)=>right.Controls.Add(ActionButton(text,"",216,run,primary,false));
-        Button("Добави детайл…",AddComponents,true);
-        if(Parts.Count>1)Button("Провери за сблъсъци",CheckAssembly);
+        void Button(string text,Action run,bool primary=false,bool global=false){
+            var button=ActionButton(text,"",216,run,primary,false);
+            if(!global||picked==0)button.Tag=run;
+            right.Controls.Add(button);
+        }
+        Button("Добави детайл…",AddComponents,true,true);
+        if(Parts.Count>1)Button("Провери за сблъсъци",CheckAssembly,global:true);
         if(Parts.Count==0){
             PartNote("Изберете един или няколко 3D детайла или листа от ламарина. Първият детайл се фиксира в началото на координатната система.",148);
             PartNote("Формати   .cntr1, STEP, STL",50);return;

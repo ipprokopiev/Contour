@@ -17,13 +17,13 @@ partial class Contour {
     RimEdit rim;
     SoftButton filletTool,bevelTool;
     readonly System.Windows.Forms.Timer rimTimer=new(){Interval=65};
-    void StartRims(bool bevel,int index=-1){
+    void StartRims(bool bevel,int index=-1,EdgeRef initial=null){
         if(rim!=null||pull!=null||reviewing)return;
         var old=index<0?null:Part.Steps[index];
         try{
             var basis=index<0?body:BuildPart(Part.Steps.Take(index));
             rim=new(){Bevel=bevel,Index=index,Base=basis,
-                Selected=old?.Treatment.Edges.ToList()??[],
+                Selected=old?.Treatment.Edges.ToList()??(initial==null?[]:[initial]),
                 Field=new(){Text=DepthText(old?.Depth??2)}};
         }catch(InvalidOperationException ex){status.Text=ex.Message;return;}
         picked=over=0;choosingPlane=false;requestedCut=null;
@@ -74,7 +74,7 @@ partial class Contour {
         if(apply){Push();FinishSketch(e.Result);}else Choose(0);
     }
     EdgeRef DrawOrHitRims(Point? point=null){
-        var e=rim;
+        var e=rim??new RimEdit{Base=body};
         var (r,d,z,k)=view.Basis(e.Base,yaw,elevation,modelZoom);
         Vector2 Project(Vector3 w){
             var v=(w-e.Base.Center)*k;
