@@ -47,6 +47,8 @@ sealed class BoxLayout {
             // Walk from the floor outwards on each side. The reference edge
             // determines a lone wall, not the order of the bends in a chain.
             int split=bends.TakeWhile(b=>b.Offset<=(floor??length/2)).Count();
+            if(floor.HasValue&&floor>0&&floor<length&&!bends.Any(b=>Math.Abs(b.Offset-floor.Value)<=b.Width(m)/2))
+                return (bends.Take(split).Reverse().ToArray(),bends.Skip(split).ToArray());
             if(bends.Count==1){
                 if(doc.list[bends[0].Index-1].TryGetValue("fromEnd",out var side))split=side==1?0:1;
             }else if(split==0||split==bends.Count){

@@ -6,7 +6,12 @@ partial class Contour {
     int hotSide;
     WallEdit extension;
     sealed class WallEdit(FreeEdge edge){
-        public readonly FreeEdge Edge=edge;
+        public FreeEdge Edge=edge;
+        public HashSet<int> Sides;
+        public Dictionary<int,SoftButton> SideButtons=[];
+        public InputFrame Angle,Radius;
+        public int Sign=1;
+        public BendPlacement Placement;
         public Sheet Next;
         public MetalModel Preview;
         public RenderMesh Camera;
@@ -15,7 +20,8 @@ partial class Contour {
         public Label Note;
         public SoftButton Apply;
         public double Amount,Start;
-        public bool Dragging;
+        public bool Dragging,NewDrag;
+        public Action<int> SetSign;
         public Point Press;
         public Vector2 Arrow,Axis;
         public Rectangle Label;
@@ -114,6 +120,8 @@ partial class Contour {
         var (r,d,_,factor)=view.Basis(model,yaw,elevation,modelZoom);
         return new Vector2(Vector3.Dot(edge.Direction,r),Vector3.Dot(edge.Direction,d))*factor;
     }
+    FreeEdge MovingRim(WallEdit s)=>s.Preview?.FreeEdges.FirstOrDefault(e=>e.Side==s.Edge.Side)??s.Edge;
+    bool CanExtend(FreeEdge edge)=>FlatBox()?.HasWall(edge.Side)==true;
     bool EdgeDown(MouseEventArgs e){
         if(e.Button!=MouseButtons.Left||model==null)return false;
         if(extension is {} edit&&edit.Label.Contains(e.Location)){
@@ -123,13 +131,24 @@ partial class Contour {
         var edge=handle?extension.Edge:RimAt(e.Location);
         if(edge==null)return false;
         if(doc.locked){status.Text=LockedHint;return true;}
+        if(extension?.Sides!=null&&!handle){
+            if(ModifierKeys.HasFlag(Keys.Control)||!extension.Sides.Contains(edge.Value.Side)){
+                ToggleFlange(edge.Value.Side);return true;
+            }
+            extension.Edge=model.FreeEdges.First(x=>x.Side==edge.Value.Side);
+        }
         if(extension!=null&&edge.Value.Side!=extension.Edge.Side){
             if(extension.Amount!=0){status.Text="    Приложете промяната или натиснете Esc за отказ.";return true;}
             EndExtension(false);
         }
-        if(extension==null)BeginWallExtension(edge.Value);
+        bool fresh=extension==null;
+        if(fresh){
+            if(CanExtend(edge.Value)&&!ModifierKeys.HasFlag(Keys.Control))BeginWallExtension(edge.Value);
+            else BeginFlange(edge.Value);
+        }
         var state=extension;
-        state.Press=e.Location;state.Start=state.Amount;state.Axis=EdgeAxis(state.Edge);
+        state.Press=e.Location;state.Start=state.Amount;state.Axis=EdgeAxis(MovingRim(state));
+        state.NewDrag=fresh&&state.Sides!=null;
         var factor=view.Basis(model,yaw,elevation,modelZoom).Factor;
         if(state.Axis.Length()<=factor*.03f)state.Axis=new Vector2(0,-factor);
         state.Dragging=true;view.Focus();view.Capture=true;view.Cursor=Cursors.SizeAll;
@@ -145,6 +164,10 @@ partial class Contour {
             var shift=new Vector2(p.X-s.Press.X,p.Y-s.Press.Y);
             if(shift.LengthSquared()<9&&s.Amount==s.Start||s.Axis.LengthSquared()<1e-8f)return;
             double change=Vector2.Dot(shift,s.Axis)/s.Axis.LengthSquared();
+            if(s.NewDrag){
+                s.NewDrag=false;s.Start=0;
+                if(change<0){s.Axis=-s.Axis;change=-change;s.SetSign(-1);}
+            }
             s.Field.Text=Num(Math.Max(0,s.Start+change));return;
         }
         int side=RimAt(p)?.Side??0;
@@ -158,9 +181,11 @@ partial class Contour {
     }
     void ExtensionInspector(){
         var s=extension;
+        if(s.Sides!=null){FlangeInspector(s);return;}
         string side=s.Edge.Side switch{1=>"Горен",2=>"Долен",3=>"Ляв",_=>"Десен"};
         right.Controls.Add(Title("Удължи страна",220,15));
         right.Controls.Add(Caption(side+" ръб на разгъвката",220));
+        right.Controls.Add(ActionButton("Нова сгъвка","\uE710",218,()=>BeginFlange(s.Edge)));
         PartNote("Влачете синия ръб или въведете колко да добавите по посоката на стрелката.",78);
         right.Controls.Add(Caption("Удължение (мм)",218));
         s.Field=new TextBox{Text="0"};
@@ -180,15 +205,23 @@ partial class Contour {
         try{
             if(!Parse(s.Field.Text,out double amount)||amount<0)
                 throw new InvalidOperationException("Въведете положително число в мм.");
-            if(amount>0){
-                var result=ExtendWall(s.Edge.Side,amount);
+            if(amount>0||s.Sides!=null){
+                (Sheet Sheet,MetalModel Mesh,Vector3 Shift) result;
+                if(s.Sides!=null){
+                    bool angleOk=Parse(s.Angle.Field.Text,out double angle)&&angle>0&&angle<180;
+                    bool radiusOk=Parse(s.Radius.Field.Text,out double radius)&&radius>0;
+                    s.Angle.ShowError(!angleOk);s.Radius.ShowError(!radiusOk);
+                    if(!angleOk)throw new InvalidOperationException("Ъгълът трябва да е между 0° и 180°.");
+                    if(!radiusOk)throw new InvalidOperationException("Вътрешният радиус трябва да е над 0 мм.");
+                    result=AddFlanges(model,s.Sides,amount,angle,radius,s.Sign,s.Placement);
+                }else result=ExtendWall(s.Edge.Side,amount);
                 s.Amount=amount;s.Next=result.Sheet;s.Preview=result.Mesh;
                 s.Camera=new(){Center=model.Center+result.Shift,Extent=model.Extent};
             }
             var sheet=s.Next??doc;
             s.Note.Text=$"Разгъвка   {Num(sheet.w)} × {Num(sheet.h)} мм\nДебелина   {Num(sheet.metal.Thickness)} мм";
         }catch(InvalidOperationException ex){error=true;s.Note.Text=ex.Message;}
-        s.Frame.ShowError(error);s.Note.ForeColor=error?warning:muted;
+        s.Frame.ShowError(error&&(s.Angle?.Error!=true&&s.Radius?.Error!=true));s.Note.ForeColor=error?warning:muted;
         s.Apply.Enabled=s.Next!=null;
         view.Invalidate();
     }
@@ -202,10 +235,11 @@ partial class Contour {
     void DrawExtension(){
         var s=extension;
         var (r,d,_,factor)=view.Basis(model,yaw,elevation,modelZoom);
-        var delta=s.Edge.Mid-model.Center;
+        var rim=MovingRim(s);
+        var delta=rim.Mid-(s.Camera??model).Center-rim.Direction*(float)s.Amount;
         var start=new Vector2(view.Width/2f+modelPan.X,view.Height/2f+modelPan.Y)
             +new Vector2(Vector3.Dot(r,delta),Vector3.Dot(d,delta))*factor;
-        var axis=EdgeAxis(s.Edge);
+        var axis=EdgeAxis(rim);
         var dir=axis.Length()>factor*.03f?Vector2.Normalize(axis):new Vector2(0,-1);
         var side=new Vector2(-dir.Y,dir.X);
         var tip=s.Arrow=start+axis*(float)s.Amount+dir*40;

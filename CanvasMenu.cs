@@ -90,7 +90,10 @@ partial class Contour {
             foreach(var b in right.Controls.OfType<SoftButton>())
                 if(b.Tag is Action run)Add(b.Text,run,b.Enabled);
         }else if(Part==null){
-            if(RimAt(pt) is {} edge)Add("Удължи страна",()=>BeginWallExtension(edge),!doc.locked);
+            if(RimAt(pt) is {} edge){
+                Add("Нова сгъвка",()=>BeginFlange(edge),!doc.locked);
+                if(CanExtend(edge))Add("Удължи страна",()=>BeginWallExtension(edge),!doc.locked);
+            }
             Add("Разгъвка",()=>SwitchMetalView(false));
         }else if(SelectingRegions){
             int hit=RegionHit(pt);

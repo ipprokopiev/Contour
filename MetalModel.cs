@@ -30,6 +30,7 @@ sealed class MetalModel:RenderMesh {
         public Vector3 Mid=>(A+B+C+D)/4;
     }
     public readonly List<FreeEdge> FreeEdges=[];
+    public double FloorX,FloorY;
     public record struct Bend(double Offset,double Angle,double Radius,int Index){
         public double Width(MetalSettings m)=>Math.Abs(Angle)*(Radius+m.K*m.Thickness);
     }
@@ -47,12 +48,12 @@ sealed class MetalModel:RenderMesh {
     readonly bool alongX;
     readonly double halfThickness;
     readonly Vector3 shift;
-    public MetalModel(PathsD contours,List<Bend> bends,MetalSettings metal,bool acrossX,double length,BoxLayout box=null){
+    public MetalModel(PathsD contours,List<Bend> bends,MetalSettings metal,bool acrossX,double length,BoxLayout box=null,double span=0){
         if(contours.Count==0)throw new InvalidOperationException("Не остава материал след изрязването.");
         alongX=acrossX;halfThickness=metal.Thickness/2;
         FlatArea=Math.Abs(Clipper.Area(contours));
         bends.Sort((a,b)=>a.Offset.CompareTo(b.Offset));
-        double end=0,baseAngle=0,widest=-1,heading=0;
+        double end=0,baseAngle=0,widest=-1,heading=0,anchor=0;
         List<(double Start,double End,Bend Bend)> arcs=[];
         foreach(var b in bends){
             if(!(Math.Abs(b.Angle)<Math.PI&&b.Radius>0))
@@ -62,18 +63,21 @@ sealed class MetalModel:RenderMesh {
             double start=b.Offset-width/2,stop=b.Offset+width/2;
             if(start<0||stop>length)throw new InvalidOperationException($"Сгъвка {b.Index} е твърде близо до ръба. Преместете я навътре.");
             if(start<end)throw new InvalidOperationException($"Зоната на сгъвка {b.Index} се застъпва със съседната.");
-            if(start-end>widest){widest=start-end;baseAngle=heading;}
+            if(start-end>widest){widest=start-end;baseAngle=heading;anchor=(start+end)/2;}
             heading+=b.Angle;end=stop;
             Allowance+=width;
             arcs.Add((start,stop,b));
         }
         // Keep the widest flat face level, then integrate the section in bend order.
-        if(length-end>widest)baseAngle=heading;
-        double anchor=0;
-        if(box!=null){
-            anchor=alongX?box.BaseY:box.BaseX;
-            baseAngle=bends.Where(b=>b.Offset<anchor).Sum(b=>b.Angle);
+        if(length-end>widest){baseAngle=heading;anchor=(length+end)/2;}
+        double? reference=alongX?metal.FloorY:metal.FloorX;
+        if(box!=null)reference=alongX?box.BaseY:box.BaseX;
+        if(reference is double floorAt&&floorAt>0&&floorAt<length&&!arcs.Any(a=>a.Start<=floorAt&&floorAt<=a.End)){
+            anchor=floorAt;
+            baseAngle=arcs.Where(a=>a.End<anchor).Sum(a=>a.Bend.Angle);
         }
+        FloorX=box?.BaseX??(alongX?span/2:anchor);
+        FloorY=box?.BaseY??(alongX?anchor:span/2);
         double x=0,z=0;
         heading=-baseAngle;end=0;
         void Add(double stop,double turn,double radius,int id=0){
@@ -86,12 +90,33 @@ sealed class MetalModel:RenderMesh {
             Add(arc.End,arc.Bend.Angle,arc.Bend.Radius+halfThickness,arc.Bend.Index);
         }
         Add(length,0,0);
-        if(box!=null){
+        if(box!=null||span>0){
             // Both profiles must coincide at the floor, even for tall walls.
             Vector3 floor=alongX?new(0,(float)anchor,0):new((float)anchor,0,0);
             shift=floor-Map(anchor,0,0);
         }
         Mesh(contours,box);
+        // The two transverse edges belong to the flat base only. Adjacent
+        // wall ends are relief cuts, not independently bendable edges.
+        if(span>0&&(box==null||alongX)){
+            var panel=sections.FirstOrDefault(s=>s.Turn==0&&s.Start<=anchor&&s.End>=anchor);
+            foreach(var path in contours){
+                var prev=path[^1];
+                foreach(var next in path){
+                    double u=alongX?prev.y:prev.x,v=alongX?prev.x:prev.y;
+                    double u1=alongX?next.y:next.x,v1=alongX?next.x:next.y;
+                    prev=next;
+                    bool high=Math.Abs(v-span)<.00011;
+                    if(v!=v1||!high&&Math.Abs(v)>.00011)continue;
+                    int side=(alongX?3:1)+(high?1:0);
+                    if(box?.HasWall(side)==true)continue;
+                    double a=Math.Max(panel.Start,Math.Min(u,u1)),b=Math.Min(panel.End,Math.Max(u,u1));
+                    if(b-a<.001)continue;
+                    FreeEdges.Add(new(side,Map(a,v,halfThickness),Map(b,v,halfThickness),
+                        Map(b,v,-halfThickness),Map(a,v,-halfThickness),(high?1:-1)*(alongX?Vector3.UnitX:Vector3.UnitY)));
+                }
+            }
+        }
     }
     public void Join(MetalModel other){
         var min=Vector3.Min(Center-Extent/2,other.Center-other.Extent/2);
@@ -128,12 +153,12 @@ sealed class MetalModel:RenderMesh {
             if(box!=null&&(alongX?box.Interior(v,u,v1,u1):box.Interior(u,v,u1,v1)))return;
             var a=P(u,v,1);var b=P(u1,v1,1);var c=P(u1,v1,-1);var d=P(u,v,-1);
             Faces.Add(alongX&&u!=u1?new(a,b,c,d,true):new(d,c,b,a,true));Edges.Add((a,b));Edges.Add((c,d));
-            if(box==null||Math.Abs(u-u1)>.00001||Math.Abs(v-v1)<.001)return;
+            if(Math.Abs(u-u1)>.00001||Math.Abs(v-v1)<.001)return;
             bool high=Math.Abs(u-sections[^1].End)<.00011;
             if(!high&&Math.Abs(u)>.00011)return;
             int side=(alongX?1:3)+(high?1:0);
-            if(!box.HasWall(side))return;
             var flat=high?sections[^1]:sections[0];
+            if(flat.Turn!=0)return;
             float sign=high?1:-1;
             float horizontal=sign*(float)Math.Cos(flat.Heading),vertical=sign*(float)Math.Sin(flat.Heading);
             Vector3 direction=alongX?new(0,horizontal,vertical):new(horizontal,0,vertical);
@@ -192,10 +217,10 @@ partial class Contour {
             foreach(var o in doc.list)if(o.GetValueOrDefault("guide")!=1&&!OpenPath(o))holes.Add(PathOf(o));
         }finally{(ox,oy,scale)=camera;}
         var contours=Clipper.Difference(sheet,holes,FillRule.NonZero,4);
-        if(across.Count==0)return new MetalModel(contours,sides,m,false,doc.w);
-        if(sides.Count==0)return new MetalModel(contours,across,m,true,doc.h);
+        if(across.Count==0)return new MetalModel(contours,sides,m,false,doc.w,span:doc.h);
+        if(sides.Count==0)return new MetalModel(contours,across,m,true,doc.h,span:doc.w);
         var box=new BoxLayout(doc,across,sides);
-        var body=new MetalModel(box.Clip(contours,true),across,m,true,doc.h,box);
+        var body=new MetalModel(box.Clip(contours,true),across,m,true,doc.h,box,doc.w);
         body.Join(new MetalModel(box.Clip(contours,false),sides,m,false,doc.w,box));
         return body;
     }

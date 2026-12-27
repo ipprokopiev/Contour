@@ -14,7 +14,7 @@ partial class GLView {
         var depth=new Vector3(sn*ce,cs*ce,se);
         return (right,down,depth,factor);
     }
-    public void Solid(RenderMesh model,double yaw,double elevation,double zoom,PointF pan,int selected,int hover=0,RenderMesh camera=null,int highlightSide=0,string highlightBody=null,HashSet<string> affected=null){
+    public void Solid(RenderMesh model,double yaw,double elevation,double zoom,PointF pan,int selected,int hover=0,RenderMesh camera=null,int highlightSide=0,string highlightBody=null,HashSet<string> affected=null,HashSet<int> markedSides=null){
         camera??=model;
         var (right,down,depth,factor)=Basis(camera,yaw,elevation,zoom);
         void Vertex(Vector3 point){
@@ -57,7 +57,7 @@ partial class GLView {
         }
         if(highlightSide>0&&model is MetalModel metal){
             glLineWidth(4);glColor3ub(0,112,245);glBegin(1);
-            foreach(var edge in metal.FreeEdges.Where(e=>e.Side==highlightSide)){
+            foreach(var edge in metal.FreeEdges.Where(e=>e.Side==highlightSide||markedSides?.Contains(e.Side)==true)){
                 Vertex(edge.A);Vertex(edge.B);Vertex(edge.C);Vertex(edge.D);
             }
             glEnd();
@@ -77,8 +77,8 @@ partial class GLView {
 }
 
 partial class Contour {
-    string ModelHint=>FlatBox()!=null?"    Влачете свободен ръб на кутията за удължаване   ·   Влачете другаде за въртене":
-        "    Ляв бутон за въртене   ·   Среден за преместване   ·   Esc за разгъвка";
+    string ModelHint=>FlatBox()!=null?"    Влачете ръб на стена за удължаване   ·   Десен бутон върху ръб за нова сгъвка":
+        "    Изберете ръб за нова сгъвка   ·   Влачете другаде за въртене   ·   Esc за разгъвка";
     bool inModel;
     MouseButtons modelDrag;
     Point lastModelPoint;
@@ -186,7 +186,7 @@ partial class Contour {
             view.LabelAt(line,view.Width/2,y,Color.White,navy);return;
         }
         RenderMesh shown=Slice?.Mesh??(RenderMesh)extension?.Preview??model;
-        view.Solid(shown,yaw,elevation,modelZoom,modelPan,Slice==null?sel+1:0,camera:extension?.Camera,highlightSide:extension?.Edge.Side??hotSide);
+        view.Solid(shown,yaw,elevation,modelZoom,modelPan,Slice==null?sel+1:0,camera:extension?.Camera,highlightSide:extension?.Edge.Side??hotSide,markedSides:extension?.Sides);
         if(extension!=null)DrawExtension();
         var extent=shown.Extent;
         view.LabelAt($"Габарити   {Num(extent.X)} × {Num(extent.Y)} × {Num(extent.Z)} мм",

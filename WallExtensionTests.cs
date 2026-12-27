@@ -8,6 +8,7 @@ partial class Contour {
         doc.list.Add(Make(1,new(130,100)));
     }
     void TestWallGrowth(){
+        TestFlanges();
         LoadWallTestBox();
         var original=JsonSerializer.Serialize(doc);
         var m=BuildMetal();
@@ -43,6 +44,41 @@ partial class Contour {
         if(Math.Abs(BuildMetal().Extent.Z-m.Extent.Z-400)>.002)throw new Exception("Floor after reload");
     }
 
+    void TestFlanges(){
+        doc=new(){w=200,h=120,metal=new(){Thickness=2,K=.4}};
+        doc.list.Add(Make(1,new(50,45)));
+        var source=BuildMetal();
+        double width=Math.PI/2*2.8;
+        void Check(double x,double expected){
+            if(Math.Abs(x-expected)>.001)throw new Exception($"Flange {x} expected {expected}");
+        }
+        foreach(var mode in Enum.GetValues<BendPlacement>()){
+            double growth=30+width*(1-(int)mode*.5);
+            var (sheet,mesh,shift)=AddFlanges(source,[1,2,3,4],30,90,2,1,mode);
+            Check(sheet.h,120+2*growth);Check(sheet.w,200+2*growth);
+            Check(mesh.Allowance,4*width);Check(mesh.Extent.Z,34);
+            Check(sheet.list[0]["x"],50+growth);Check(shift.Y,growth);
+            Check(sheet.list[1]["y"],30+width/2);Check(sheet.list[4]["x"],sheet.w-30-width/2);
+            Check(doc.list.Count,1);Check(doc.h,120);
+        }
+        foreach(int side in new[]{1,2,3,4}){
+            var trial=AddFlanges(source,[side],250,90,2,-1,BendPlacement.Outside);
+            Check(trial.Mesh.FreeEdges.Select(e=>e.Side).Distinct().Count(),4);
+            Check(trial.Mesh.FreeEdges.First(e=>e.Side==side).Direction.Z,-1);
+            Check(trial.Mesh.Extent.Z,254);
+        }
+        doc=AddFlanges(source,[1],30,90,2,1,BendPlacement.Outside).Sheet;
+        doc=AddFlanges(BuildMetal(),[1],15,90,2,1,BendPlacement.Outside).Sheet;
+        Check(BuildMetal().FreeEdges.First(e=>e.Side==1).Direction.Y,1);
+        doc=AddFlanges(BuildMetal(),[3,4],35,60,3,1,BendPlacement.Outside).Sheet;
+        doc=JsonSerializer.Deserialize<Sheet>(JsonSerializer.Serialize(doc));
+        Check(BuildMetal().Allowance,2*width+2*Math.PI/3*3.8);
+        Check(BuildMetal().FreeEdges.First(e=>e.Side==1).Direction.Y,1);
+        try{AddFlanges(BuildMetal(),[1],10,90,50,1,BendPlacement.Inside);}
+        catch(InvalidOperationException){return;}
+        throw new Exception("Overlapping bend accepted");
+    }
+
     void TestWallUI(){
         LoadWallTestBox();history.Clear();Open();Fit();SwitchMetalView(true);view.Refresh();
         var (r,d,_,factor)=view.Basis(model,yaw,elevation,modelZoom);
@@ -72,6 +108,28 @@ partial class Contour {
         if(doc.h!=300)throw new Exception("Undo wall");
         Redo();view.Refresh();
         if(doc.h!=312.5)throw new Exception("Redo wall");
+        BeginFlange(model.FreeEdges.First(e=>e.Side==1));
+        ToggleFlange(2);view.Refresh();
+        if(extension.Next?.list.Count!=7)throw new Exception("Two flange preview");
+        extension.Angle.Field.Text="180";
+        if(extension.Apply.Enabled)throw new Exception("Invalid bend");
+        extension.Angle.Field.Text="75";extension.Radius.Field.Text="1,8";
+        extension.Field.Text="22,5";
+        ProcessCmdKey(ref message,Keys.Enter);view.Refresh();
+        if(doc.list.Count!=7||doc.list[^1]["bendRadius"]!=1.8||doc.list[^2]["a"]!=75)throw new Exception("Apply flange");
+        Undo();view.Refresh();
+        if(doc.list.Count!=5)throw new Exception("Undo flanges");
         SwitchMetalView(false);view.Refresh();
+        doc=new(){w=300,h=180,metal=new()};history.Clear();Open();Fit();SwitchMetalView(true);view.Refresh();
+        (r,d,_,factor)=view.Basis(model,yaw,elevation,modelZoom);
+        var top=At(1);
+        ModelDown(top);EdgeUp(top);view.Refresh();
+        if(extension?.Amount!=30)throw new Exception("Default flange");
+        EndExtension(false);
+        ModelDown(top);
+        var drag=extension.Axis*25;
+        EdgeUp(new(MouseButtons.Left,1,top.X+(int)Math.Round(drag.X),top.Y+(int)Math.Round(drag.Y),0));
+        if(Math.Abs(extension.Amount-25)>1)throw new Exception("Drag flange");
+        EndExtension(false);SwitchMetalView(false);view.Refresh();
     }
 }
