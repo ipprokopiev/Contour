@@ -13,7 +13,8 @@ partial class Contour {
         doc=new(){part=new(){Components=[]}};documentName="Нова сглобка";
         savedSketch=null;history.Clear();redo.Clear();Open();Fit();
     }
-    void SelectComponent(int id){
+    void SelectComponent(int id,Mount selectedHole=null){
+        mount=selectedHole;
         hotAxis=0;
         if(body.Contacts!=null)status.Text="    Щракнете върху детайл за избор   ·   Влачете за въртене";
         body.Contacts=null;
@@ -60,6 +61,12 @@ partial class Contour {
             right.Controls.Add(button);
         }
         Button("Добави детайл…",AddComponents,true,true);
+        if(mount!=null&&!body.Mounts.Contains(mount))mount=null;
+        if(mount!=null&&mount.Owner==picked){
+            var seat=mount;
+            Button($"Крепеж за Ø{Num(2*seat.Local.Radius)} мм",()=>HardwareDialog(seat),true);
+        }
+        Button("Стандартни детайли…",()=>HardwareDialog(null));
         if(Parts.Count>1)Button("Провери за сблъсъци",CheckAssembly,global:true);
         if(Parts.Count==0){
             PartNote("Изберете един или няколко 3D детайла или листа от ламарина. Първият детайл се фиксира в началото на координатната система.",148);

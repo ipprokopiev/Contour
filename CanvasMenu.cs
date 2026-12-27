@@ -85,7 +85,7 @@ partial class Contour {
                 if(doc.metal!=null)Add("3D изглед",()=>SwitchMetalView(true));
             }
         }else if(Parts!=null){
-            int id=PartHit(pt);SelectComponent(id);
+            SelectAtHole(pt,PartHit(pt));int id=picked;
             if(id>0)Header($"{id}   {Parts[id-1].Name}");
             foreach(var b in right.Controls.OfType<SoftButton>())
                 if(b.Tag is Action run)Add(b.Text,run,b.Enabled);

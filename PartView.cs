@@ -131,6 +131,8 @@ partial class Contour {
         if(feature!=null)DrawFeatureSize(camera);
         if(Parts==null)DrawDatums(shown,camera);
         DrawJointMarkers(r,d,factor);
+        if(Parts!=null&&mount!=null&&mount.Owner==picked&&body.Mounts.Contains(mount)&&jointMode==null&&axisDrag==null)
+            DrawMount(mount,r,d,factor);
         if(CanManipulate)DrawManipulator();
         DrawCube(r,d,depth);
         if(reviewing)view.LabelAt($"Преглед до D{Part.Steps[activeStep].Id}  ·  Esc за край",view.Width/2,30,blue,Color.White);
@@ -220,7 +222,7 @@ partial class Contour {
         int hit=PartHit(e.Location);
         view.Capture=false;
         if(jointMode!=null){PickJoint(hit);return;}
-        if(Parts!=null){SelectComponent(hit);return;}
+        if(Parts!=null){SelectAtHole(e.Location,hit);return;}
         if(SelectingRegions){if(hit>0)ToggleArea(hit-1);return;}
         if(body.Planes.Count==0){if(hit>0)PrincipalSketch(hit-1);return;}
         if(reviewing)return;

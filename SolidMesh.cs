@@ -15,6 +15,7 @@ sealed partial class PartBody {
     public readonly List<(int Start,int End,JointAnchor Anchor)> JointFaces=[];
     public void Finish(){
         JointFaces.Clear();
+        Bores.Clear();
         FaceStarts.Clear();
         EdgeBodies.Clear();
         Faces.Clear();Edges.Clear();Planes.Clear();
@@ -83,6 +84,12 @@ sealed partial class PartBody {
                     double t=(nodes[k]-origin).Dot(n);low=Math.Min(low,t);high=Math.Max(high,t);
                 }
                 JointFaces.Add((start,Faces.Count,new(origin+n*((low+high)*.5),n,cylinder.Radius())));
+                var f=Faces[start];
+                var normal=Vector3.Cross(f.B-f.A,f.C-f.A);
+                var center=(origin+n*((low+high)*.5)).Float();
+                if(Vector3.Dot(normal,f.A-center)<0&&high-low>.0001&&
+                    surface.LastUParameter()-surface.FirstUParameter()>=Math.Tau-1e-6)
+                    Bores.Add(new(center,n.Float(),cylinder.Radius(),high-low));
             }
             foreach(var ((i,j),normal) in boundary){
                 var a=nodes[i].Float();var b=nodes[j].Float();

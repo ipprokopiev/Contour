@@ -16,6 +16,7 @@ partial class Contour {
         if(visible.Faces.Any(f=>f.BendId!=2)||Math.Abs(visible.Center.Z-18)>.001||visible.Center.X!=8)
             throw new Exception("Assembly constraint persistence");
         if(!ui){
+            TestHardware();
             TestJointGeometry();
             var sample=JsonSerializer.Deserialize<Sheet>(File.ReadAllText("Examples/Assembly.cntr1"));
             if(Math.Abs(Assemble(sample.part).Extent.Z-69.0155)>.01)throw new Exception("Box and lid");
@@ -64,6 +65,7 @@ partial class Contour {
         if(!jointMode.Faces.Any(f=>f.Owner==1)||!jointMode.Faces.Any(f=>f.Owner==2))throw new Exception("Sheet faces");
         EndJoint(false);
         TestMechanismUI();
+        TestHardwareUI();
     }
     void TestJointGeometry(){
         TestMechanisms();

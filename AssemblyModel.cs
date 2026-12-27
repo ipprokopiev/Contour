@@ -98,6 +98,8 @@ partial class Contour {
             var shift=center-midpoint;
             lo=Vector3.Min(lo,center-size.Float()*.5f);hi=Vector3.Max(hi,center+size.Float()*.5f);
             Vector3 At(Vector3 p)=>Vector3.Transform(p-mesh.Center,rotation)+shift;
+            foreach(var bore in mesh.Bores)
+                result.Mounts.Add(new(i+1,bore,At(bore.Center),Vector3.TransformNormal(bore.Axis,rotation)));
             foreach(var f in mesh.Faces){
                 var a=At(f.A);var b=At(f.B);var v=At(f.C);var d=At(f.D);
                 result.Faces.Add(new(a,b,v,v,f.Wall,i+1));

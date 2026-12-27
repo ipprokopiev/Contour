@@ -25,6 +25,7 @@ class MetalSettings {
 }
 
 class RenderMesh {
+    public readonly List<Bore> Bores=[];
     public HashSet<int> Contacts;
     public record struct Face(Vector3 A,Vector3 B,Vector3 C,Vector3 D,bool Wall,int BendId=0,string BodyKey=null);
     public List<Face> Faces=new();
@@ -120,6 +121,16 @@ sealed class MetalModel:RenderMesh {
             shift=floor-Map(anchor,0,0);
         }
         Mesh(contours,box);
+        foreach(var path in contours){
+            if(path.Count<24||Clipper.IsPositive(path))continue;
+            var bounds=Clipper.GetBounds(new PathsD{path});
+            double cx=(bounds.left+bounds.right)/2,cy=(bounds.top+bounds.bottom)/2,r=bounds.Width/2;
+            if(r<.01||path.Any(p=>Math.Abs(Math.Sqrt((p.x-cx)*(p.x-cx)+(p.y-cy)*(p.y-cy))-r)>.001))continue;
+            double u=alongX?cy:cx,v=alongX?cx:cy;
+            if(!sections.Any(s=>s.Turn==0&&u-r>=s.Start&&u+r<=s.End))continue;
+            var axis=Vector3.Normalize(Map(u,v,1)-Map(u,v,0));
+            Bores.Add(new(Map(u,v,0),axis,r,metal.Thickness));
+        }
         // The two transverse edges belong to the flat base only. Adjacent
         // wall ends are relief cuts, not independently bendable edges.
         if(span>0&&(box==null||alongX)){
@@ -148,6 +159,7 @@ sealed class MetalModel:RenderMesh {
         Center=(max+min)/2;Extent=max-min;
         Faces.AddRange(other.Faces);Edges.AddRange(other.Edges);
         FreeEdges.AddRange(other.FreeEdges);
+        Bores.AddRange(other.Bores);
         FlatArea+=other.FlatArea;Allowance+=other.Allowance;
     }
     public Vector3 Map(double u,double v,double depth){
