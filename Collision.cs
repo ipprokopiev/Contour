@@ -2,7 +2,7 @@ using System.Numerics;
 
 // Each leaf keeps the original triangle index, so a moving face can be
 // matched to its endpoint without depending on the order of the BVH.
-sealed class CollisionMesh {
+sealed partial class CollisionMesh {
     public readonly record struct Tri(Vector3 A,Vector3 B,Vector3 C){
         public Vector3 Edge(int i)=>i==0?B-A:i==1?C-B:A-C;
         public Vector3 Normal=>Vector3.Cross(B-A,C-A);

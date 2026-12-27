@@ -39,6 +39,7 @@ partial class Contour {
         app.TestAssembly(false);
         app.TestSavedSketchGeometry();
         app.TestDrawingPdf();
+        app.TestInspection(false);
         var fake=new Release("99.0.0",new string('A',64),50000,Convert.ToBase64String(new byte[64]));
         try{Release.Parse(JsonSerializer.SerializeToUtf8Bytes(fake));}
         catch(InvalidDataException){return;}

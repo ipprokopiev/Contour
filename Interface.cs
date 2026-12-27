@@ -117,7 +117,9 @@ partial class Contour {
         }
         commands=ActionButton("S  ·  Команди","",116,ShowCommands);
         commands.Dock=DockStyle.Right;help.SetToolTip(commands,"Бързи команди за текущия режим   ·   S");
-        foot.Controls.AddRange([status,position,commands,ZoomButton(-1),zoomValue,ZoomButton(1)]);
+        inspectButton=ActionButton("Проверка ▾","",116,InspectionMenu);
+        inspectButton.Dock=DockStyle.Right;help.SetToolTip(inspectButton,"Измерване   ·   I");
+        foot.Controls.AddRange([status,position,inspectButton,commands,ZoomButton(-1),zoomValue,ZoomButton(1)]);
         editor.Controls.AddRange([view,left,right,partTools,foot,bar]);Controls.AddRange([editor,home]);LayoutBar();
         BuildPartTools();
         left.BackColor=secondary;
@@ -150,6 +152,9 @@ partial class Contour {
     }
     void RefreshHeader(){
         commands.Enabled=pull==null&&rim==null&&feature==null&&extension==null&&jointMode==null;
+        inspectButton.Enabled=commands.Enabled&&!SelectingRegions&&!choosingPlane&&!reviewing&&(!inModel||Part==null||body?.Faces.Count>0);
+        inspectButton.Chosen=inspection!=null;inspectButton.Invalidate();
+        commands.Enabled&=inspection==null;
         if(doc.metal==null&&Part==null)inModel=false;
         partTools.Visible=Part!=null&&body?.MeshOnly!=true;left.Visible=Part==null||!inModel;
         exchangeButton.Enabled=pull==null&&rim==null&&feature==null&&extension==null&&!reviewing&&!SelectingRegions;
@@ -165,6 +170,9 @@ partial class Contour {
         left.Enabled=flatButton.Enabled=modelButton.Enabled=extension==null;
         modesButton.Enabled=saveButton.Enabled=pull==null&&extension==null;
         undoButton.Enabled=pull==null&&extension==null&&history.Count>0;
+        if(inspection!=null){
+            left.Enabled=partTools.Enabled=undoButton.Enabled=exchangeButton.Enabled=false;
+        }
         if(jointMode!=null)exchangeButton.Enabled=modesButton.Enabled=saveButton.Enabled=undoButton.Enabled=false;
         if(rim!=null||feature!=null)pdfButton.Enabled=modesButton.Enabled=saveButton.Enabled=undoButton.Enabled=false;
         documentTitle.Text=Part==null||Parts!=null?documentName:inModel?"3D детайл":"Скица  ·  "+Part.Draft.Name;

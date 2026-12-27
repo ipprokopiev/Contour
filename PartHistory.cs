@@ -40,7 +40,7 @@ partial class Contour {
         var basis=FaceFrame(candidates[0],out double w,out double h);
         return s with{Plane=basis with{Link=link},Width=w,Height=h};
     }
-    PartBody BuildPart(IEnumerable<PartStep> steps,Dictionary<string,string> parameters=null,bool measure=false,Stream stepOutput=null){
+    PartBody BuildPart(IEnumerable<PartStep> steps,Dictionary<string,string> parameters=null,bool measure=false,Stream stepOutput=null,Action<PartBody> inspect=null){
         var result=new PartBody();
         var sources=new List<Support>();
         var values=DimensionValues(parameters??Part?.Parameters??[]);
@@ -102,7 +102,8 @@ partial class Contour {
                 result.Resolved.Add(s);
             }
             if(stepOutput!=null)result.WriteStep(stepOutput);
-            if(measure)result.MeasureDrawing();
+            if(inspect!=null)inspect(result);
+            else if(measure)result.MeasureDrawing();
             else result.ReadRims();
             return result;
         }catch(Exception e){

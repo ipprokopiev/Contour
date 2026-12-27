@@ -99,7 +99,9 @@ partial class Contour {
         if(feature?.Preview!=null)camera=shown=feature.Preview;
         var (r,d,depth,factor)=view.Basis(camera,yaw,elevation,modelZoom);
         DrawFloor(camera,r,d,factor);
-        if(shown.Faces.Count>0)view.Solid(shown,yaw,elevation,modelZoom,modelPan,picked,SelectingRegions||feature?.Preview!=null?0:over,camera,highlightBody:hotBody);
+        int selected=inspection==null?picked:inspection.First?.Component??0;
+        int hover=inspection?.Second?.Component??over;
+        if(shown.Faces.Count>0)view.Solid(shown,yaw,elevation,modelZoom,modelPan,selected,SelectingRegions||feature?.Preview!=null?0:hover,camera,highlightBody:hotBody);
         if(SelectingRegions&&feature?.Preview==null)DrawRegions();
         if(pull!=null)DrawPull(pull);
         if(rim!=null)DrawOrHitRims();
@@ -126,27 +128,36 @@ partial class Contour {
             }
             return 0;
         }
-        var camera=jointMode?.Camera??body;
+        var hit=SurfaceHit(body,pixel,jointMode?.Camera);
+        return hit==null?0:body.Faces[hit.Triangle].BendId;
+    }
+    InspectionHit SurfaceHit(RenderMesh mesh,Point pixel,RenderMesh camera=null){
+        camera??=mesh;
         var (r,d,depth,scale3)=view.Basis(camera,yaw,elevation,modelZoom);
         var origin=camera.Center+(r*(pixel.X-view.Width*.5f-modelPan.X)+d*(pixel.Y-view.Height*.5f-modelPan.Y))/scale3;
         // The nearest triangle wins, including curved surfaces which occlude
         // a planar face but cannot themselves be selected as a sketch plane.
-        int best=0;float front=float.NegativeInfinity;
-        foreach(var f in body.Faces){
-            var ab=f.B-f.A;var ac=f.C-f.A;
+        int best=-1;float front=float.NegativeInfinity;
+        for(int i=0;i<mesh.Faces.Count;i++){
+            var f=mesh.Faces[i];
+            Test(f.A,f.B,f.C,i);
+            if(f.C!=f.D)Test(f.A,f.C,f.D,i);
+        }
+        return best<0?null:new(origin+depth*front,best,Component:mesh.Faces[best].BendId);
+        void Test(Vector3 a,Vector3 b,Vector3 c,int index){
+            var ab=b-a;var ac=c-a;
             var h=Vector3.Cross(depth,ac);
             float determinant=Vector3.Dot(ab,h);
-            if(Math.Abs(determinant)<1e-10f)continue;
-            var delta=origin-f.A;
+            if(Math.Abs(determinant)<1e-10f)return;
+            var delta=origin-a;
             float u=Vector3.Dot(delta,h)/determinant;
-            if(u< -1e-5f||u>1.00001f)continue;
+            if(u< -1e-5f||u>1.00001f)return;
             var q=Vector3.Cross(delta,ab);
             float v=Vector3.Dot(depth,q)/determinant;
-            if(v< -1e-5f||u+v>1.00001f)continue;
+            if(v< -1e-5f||u+v>1.00001f)return;
             float t=Vector3.Dot(ac,q)/determinant;
-            if(t>front){front=t;best=f.BendId;}
+            if(t>front){front=t;best=index;}
         }
-        return best;
     }
     void PartMouseUp(MouseEventArgs e){
         if(feature!=null){

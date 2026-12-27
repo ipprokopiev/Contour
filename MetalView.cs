@@ -103,7 +103,7 @@ partial class Contour {
             s.Drag=(e.X,s.Candidate.Joint.Travel.Position(s.Candidate));return;
         }
         if(Part!=null&&(CubeDown(e)||FeatureDown(e)||RimDown(e)||PullDown(e)))return;
-        if(Part==null&&EdgeDown(e))return;
+        if(Part==null&&inspection==null&&EdgeDown(e))return;
         partPress=e.Location;orbiting=false;
         view.Focus();modelDrag=e.Button;lastModelPoint=e.Location;
         view.Capture=true;view.Cursor=Cursors.SizeAll;
@@ -113,7 +113,7 @@ partial class Contour {
             var t=jointMode.Candidate.Joint.Travel;
             jointMode.Move(drag.Value+(e.X-drag.X)*(t.Max-t.Min)/Math.Max(200,view.Width*.6));return;
         }
-        if(Part==null&&modelDrag==MouseButtons.None){EdgeMove(e.Location);return;}
+        if(Part==null&&modelDrag==MouseButtons.None){if(inspection==null)EdgeMove(e.Location);return;}
         if(Part!=null){
             if(feature?.Press!=null){FeatureMove(e.Location);return;}
             if(rim!=null&&(rim.Pressed!=null||modelDrag==MouseButtons.None)){RimMove(e.Location);return;}

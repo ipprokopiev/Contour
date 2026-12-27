@@ -10,9 +10,11 @@ using OCC.Core.TopLoc;
 using OCC.Core.TopoDS;
 
 sealed partial class PartBody {
+    public readonly List<int> FaceStarts=[];
     public readonly List<(int Start,int End,JointAnchor Anchor)> JointFaces=[];
     public void Finish(){
         JointFaces.Clear();
+        FaceStarts.Clear();
         Faces.Clear();Edges.Clear();Planes.Clear();
         Vector3 min=new(float.PositiveInfinity),max=new(float.NegativeInfinity);
         foreach(var (key,solid) in solids)MeshPiece(key,solid,ref min,ref max);
@@ -46,6 +48,7 @@ sealed partial class PartBody {
                 plane=new("Лице",nodes[1],u,n.Cross(u).Unit());
             }
             int start=Faces.Count;
+            FaceStarts.Add(start);
             PathsD triangles=[];
             Dictionary<(int,int),Vector3> boundary=[];
             void Side(int a,int b,Vector3 normal){

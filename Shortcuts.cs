@@ -67,13 +67,10 @@ partial class Contour {
             Button(sketchTool);Button(sketchesTool);Button(addTool,Keys.E);Button(cutTool);
             Add(Keys.Q,"Избутване / издърпване по контур",QuickPull);
             Button(filletTool,Keys.F);Button(bevelTool);Button(parameterTool);
-            if(inModel&&!SelectingRegions&&body.Rims.Count>0){
-                var pixel=view.PointToClient(Cursor.Position);
-                Add(Keys.I,"Дължина на ръб под мишката",()=>{
-                    var edge=DrawOrHitRims(pixel);
-                    status.Text=edge==null?"    Посочете ръб с мишката и натиснете I.":"    "+EdgeLengthText(body.Rims[edge]);
-                });
-            }
+        }
+        if(inspectButton.Enabled){
+            var pixel=view.PointToClient(Cursor.Position);
+            Add(Keys.I,"Измерване",()=>StartInspection(DefaultInspection,pixel));
         }
         Add(Keys.Home,inModel?"Изометрия и цял изглед":"Цял лист",Fit);
         return list;
