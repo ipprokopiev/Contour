@@ -119,7 +119,9 @@ partial class Contour {
         commands.Dock=DockStyle.Right;help.SetToolTip(commands,"Бързи команди за текущия режим   ·   S");
         inspectButton=ActionButton("Проверка ▾","",116,InspectionMenu);
         inspectButton.Dock=DockStyle.Right;help.SetToolTip(inspectButton,"Измерване   ·   I");
-        foot.Controls.AddRange([status,position,inspectButton,commands,ZoomButton(-1),zoomValue,ZoomButton(1)]);
+        modelFilter=ActionButton("Всичко ▾","\uE71C",171,FilterMenu);
+        modelFilter.Dock=DockStyle.Left;modelFilter.Visible=false;
+        foot.Controls.AddRange([status,modelFilter,position,inspectButton,commands,ZoomButton(-1),zoomValue,ZoomButton(1)]);
         editor.Controls.AddRange([view,timeline,left,right,partTools,foot,bar]);Controls.AddRange([editor,home]);LayoutBar();
         BuildTimeline();
         BuildPartTools();
@@ -133,6 +135,8 @@ partial class Contour {
             help.SetToolTip(b,shortcut==Keys.None?hint:hint+"   ·   "+shortcut);left.Controls.Add(b);
         }
         AddTool(0,"Изберете или преместете елемент.");
+        sketchFilter=ActionButton("Всичко ▾","\uE71C",169,FilterMenu);
+        sketchFilter.Margin=new Padding(1,0,1,1);left.Controls.Add(sketchFilter);
         left.Controls.Add(Rule(154));
         AddTool(1,"Щракнете за кръг или влачете от центъра, за да зададете диаметъра.");
         AddTool(2,"Влачете от ръба навътре. Първото движение фиксира оста и ръба за измерване.");
@@ -157,6 +161,7 @@ partial class Contour {
         inspectButton.Chosen=inspection!=null;inspectButton.Invalidate();
         commands.Enabled&=inspection==null;
         if(doc.metal==null&&Part==null)inModel=false;
+        RefreshFilter();
         RefreshTimeline();
         PlaceViewBar();
         partTools.Visible=Part!=null&&body?.MeshOnly!=true;left.Visible=Part==null||!inModel;
@@ -195,6 +200,7 @@ partial class Contour {
             },180);
             help.SetToolTip(row,"Ctrl или Shift + щракване за групов избор.");
             row.Chosen=Marked(i);row.Quiet=true;row.IconId=t;row.Height=36;row.Margin=new Padding(2,0,2,0);
+            row.Enabled=AcceptItem(t);
             right.Controls.Add(LockRow(row,i));
         }
     }

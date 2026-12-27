@@ -131,6 +131,7 @@ partial class Contour {
             var row=BrowserButton($"{id}   {item.Name}",()=>SelectComponent(id),Rename);
             BrowserMenu(row,("Преименувай",Rename),("Изолирай",()=>SetComponentVisibility(id)),(item.Hidden?"Покажи":"Скрий",()=>SetComponentVisibility(id,true)));
             row.Height=50;row.Chosen=picked==id;
+            row.Enabled=AcceptComponent(id);
             row.Detail=item.Hidden?"Скрит":item.Fixed?"Фиксиран":item.Parent>0?$"Свързан с №{item.Parent}":"Свободен";
             right.Controls.Add(row);
         }

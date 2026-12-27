@@ -86,7 +86,7 @@ partial class Contour {
             }
         }
         if(BrowserGroup("Тела",body.Bodies.Count))BodyList();
-        var sources=Part.Steps.Where(s=>!s.Suppressed&&s.Import==null&&s.SketchSource==0&&s.Treatment==null&&(s.Form==null||s.Form.Kind=="Revolve")).ToArray();
+        var sources=Part.Steps.Where(IsSourceSketch).ToArray();
         if(!BrowserGroup("Скици",sources.Length))return;
         foreach(var s in sources){
             int id=s.Id;
@@ -115,8 +115,7 @@ partial class Contour {
     void ToggleSketch(PartStep s){
         try{
             if(!visibleSketches.Remove(s.Id))
-                visibleSketches[s.Id]=BuildRegionView([s],true).Areas.SelectMany(a=>a.Loops)
-                    .Select(loop=>loop.Select(p=>s.Plane.World(p).Float()).ToArray()).ToList();
+                visibleSketches[s.Id]=SketchLoops(s);
             RefreshBrowser();
         }catch(InvalidOperationException ex){status.Text="    "+ex.Message;}
     }
@@ -128,6 +127,7 @@ partial class Contour {
         foreach(var paths in visibleSketches.Values)foreach(var loop in paths)view.PathGL(2,sideB,loop.Select(Project),2);
     }
     void SetBodyVisibility(string id,bool isolate=false){
+        chosenBody=null;hoverEdge=null;hoverVertex=chosenVertex=null;pickedEdges.Clear();
         if(isolate){
             hiddenBodies.Clear();
             if(id!=null)hiddenBodies.UnionWith(body.Bodies.Keys.Where(key=>key!=id));

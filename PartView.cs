@@ -107,7 +107,10 @@ partial class Contour {
         if(Slice is {} slice)view.Solid(slice.Mesh,yaw,elevation,modelZoom,modelPan,0,camera:camera);
         else if(shown.Faces.Count>0)view.Solid(BrowserMesh(shown),yaw,elevation,modelZoom,modelPan,selected,SelectingRegions||feature?.Preview!=null?0:hover,camera,highlightBody:hotBody,
             affected:Browsing&&activeStep>=0&&activeStep<Part.Steps.Count?body.Affected.GetValueOrDefault(Part.Steps[activeStep].Id):null);
-        if(Browsing)DrawBrowserSketches(r,d,factor);
+        if(SelectionKind==PickKind.Sketches)SketchAt(default,true);
+        else if(Browsing)DrawBrowserSketches(r,d,factor);
+        if(SelectionKind==PickKind.Edges)DrawOrHitRims();
+        if(SelectionKind==PickKind.Points)DrawOrHitRims(vertices:true);
         if(SelectingRegions&&feature?.Preview==null)DrawRegions();
         if(pull!=null)DrawPull(pull);
         if(rim!=null)DrawOrHitRims();
@@ -125,6 +128,7 @@ partial class Contour {
         Axis(Vector3.UnitX,"X",Color.Firebrick);Axis(Vector3.UnitY,"Y",sideB);Axis(Vector3.UnitZ,"Z",blue);
     }
     int PartHit(Point pixel){
+        if(SpecialPick)return 0;
         if(Parts==null&&body.Faces.Count>0&&body.Planes.Count==0&&!SelectingRegions)return 0;
         if(SelectingRegions)return RegionHit(pixel);
         if(body.Planes.Count==0&&Parts==null){
@@ -135,7 +139,8 @@ partial class Contour {
             return 0;
         }
         var hit=SurfaceHit(body,pixel,jointMode?.Camera);
-        return hit==null?0:body.Faces[hit.Triangle].BendId;
+        int id=hit==null?0:body.Faces[hit.Triangle].BendId;
+        return Parts!=null&&!AcceptComponent(id)?0:id;
     }
     InspectionHit SurfaceHit(RenderMesh mesh,Point pixel,RenderMesh camera=null){
         camera??=mesh;
@@ -146,6 +151,7 @@ partial class Contour {
         int best=-1;float front=float.NegativeInfinity;
         for(int i=0;i<mesh.Faces.Count;i++){
             var f=mesh.Faces[i];
+            if(mesh==body&&Parts!=null&&SelectionKind is (PickKind.Free or PickKind.Fixed)&&!AcceptComponent(f.BendId))continue;
             if(mesh==body&&Browsing&&hiddenBodies.Contains(f.BodyKey))continue;
             Test(f.A,f.B,f.C,i);
             if(f.C!=f.D)Test(f.A,f.C,f.D,i);
@@ -186,6 +192,7 @@ partial class Contour {
             return;
         }
         if(modelDrag!=MouseButtons.Left||e.Button!=MouseButtons.Left||orbiting||Dist2(e.Location,partPress)>16)return;
+        if(SpecialPick){view.Capture=false;FilterClick(e.Location);return;}
         int hit=PartHit(e.Location);
         view.Capture=false;
         if(jointMode!=null){PickJoint(hit);return;}

@@ -2,6 +2,7 @@ partial class Contour {
     static string OperationName(PartStep s)=>!string.IsNullOrWhiteSpace(s.Name)?s.Name:s.Import!=null?"Импорт STEP":s.Form!=null?s.Form.Title:s.Treatment is {} t?t.Bevel?"Фаска":"Закръгляне":
         s.Mode switch{BodyMode.Auto=>"Изтегляне",BodyMode.Cut=>"Изрез",_=>ModeName(s.Mode)};
     void SelectOperation(int index,bool previewOnly=false){
+        ResetFilter();
         if(reviewing||previewOnly)body=BuildPart(Part.Steps.Take(previewOnly?index+1:Part.Steps.Count));
         reviewing=previewOnly;
         picked=over=0;activeStep=index;

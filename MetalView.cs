@@ -131,6 +131,7 @@ partial class Contour {
             if(modelDrag==MouseButtons.None){
                 int cube=CubeHit(e.Location);
                 if(cube!=cubeHover){cubeHover=cube;view.Invalidate();}
+                if(cube==0&&SpecialPick){FilterHover(e.Location);return;}
                 int hit=cube!=0||pull!=null?0:PartHit(e.Location);
                 if(pull!=null)view.Cursor=cube!=0||pull.Label.Contains(e.Location)||PullHit(pull,e.Location)!=null?Cursors.Hand:Cursors.Default;
                 else if(SelectingRegions)view.Cursor=hit!=0||cube!=0?Cursors.Hand:Cursors.Default;

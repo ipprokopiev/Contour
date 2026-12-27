@@ -81,8 +81,8 @@ partial class Contour:Form {
     BuildEditor();
     BuildViewBar();
     labels["thickness"]="Дебелина";labels["bendRadius"]="Вътрешен радиус";labels["kFactor"]="K-фактор";
-    view.Render=()=>{Draw();DrawSnap();if(!inModel)DrawSelection();DrawInspection();};
-    view.MouseLeave+=(_,_)=>{SetHover(null);SetSnap(null);if(over!=0||cubeHover!=0||hotSide!=0){over=cubeHover=hotSide=0;view.Invalidate();}};
+    view.Render=()=>{Draw();DrawSnap();if(!inModel)DrawSelection();DrawPickedPoint();DrawInspection();};
+    view.MouseLeave+=(_,_)=>{SetHover(null);SetSnap(null);ClearFilterHover();if(over!=0||cubeHover!=0||hotSide!=0){over=cubeHover=hotSide=0;view.Invalidate();}};
     view.MouseWheel+=(_,e)=>ZoomAt(e.Location,e.Delta);
     view.MouseDown+=(_,e)=>{
         if(inModel&&navMode!=null&&e.Button==MouseButtons.Left){
@@ -303,7 +303,7 @@ partial class Contour:Form {
             return true;
         }
         if(!inModel&&k==(Keys.Control|Keys.A)&&!right.ContainsFocus&&!dragging&&radiusDrag==null){
-            SelectItems(Enumerable.Range(0,doc.list.Count));return true;
+            SelectItems(Enumerable.Range(0,doc.list.Count).Where(i=>AcceptItem(TypeOf(doc.list[i]))));return true;
         }
         if(pull!=null){
             if(k==Keys.Escape){ClosePull(false);return true;}
@@ -327,6 +327,7 @@ partial class Contour:Form {
         if(k==Keys.Escape&&SelectingRegions){if(Reusing)HideSketches();else EditContours();return true;}
         if(k==(Keys.Control|Keys.A)&&SelectingRegions){SelectVisibleAreas();return true;}
         if(k==Keys.Escape&&choosingPlane){CancelPlaneChoice();return true;}
+        if(k==Keys.Escape&&filter!=PickKind.All){SetFilter(PickKind.All);return true;}
         if(Parts!=null&&k==Keys.Escape){SelectComponent(0);return true;}
         if(k==Keys.Escape){requestedCut=null;if(Part!=null&&inModel){SelectOperation(-1);}else if(inModel)SwitchMetalView(false);else Choose(0);return true;}
         if(k==Keys.Delete&&sel>=0&&!right.ContainsFocus){Delete();return true;}
@@ -620,6 +621,7 @@ partial class Contour:Form {
     PanelFields();view.Invalidate();
  }
  void Begin(Point pos,int t,bool drop){
+    if(drop)ResetFilter();
     view.Focus();
     if(!drop&&DimensionAt(pos) is Dimension dim){EditDimension(dim);return;}
     if(!drop&&Selected!=null&&(rx.Contains(pos)||ry.Contains(pos))){

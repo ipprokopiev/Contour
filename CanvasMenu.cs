@@ -116,7 +116,24 @@ partial class Contour {
                 if(face>0)Add("Нова скица · "+planeNames[face-1],()=>PrincipalSketch(face-1));
                 else Add("Нова скица",()=>StartSketch(null));
             }else{
-                var edge=DrawOrHitRims(pt);
+                if(SelectionKind==PickKind.Bodies){
+                    if(BodyAt(pt) is {} key){
+                        Header(BrowserName("B"+key,"Тяло "+key));
+                        Add("Изолирай",()=>SetBodyVisibility(key,true));
+                        Add("Скрий",()=>SetBodyVisibility(key));
+                    }
+                    Add("Покажи всички",()=>SetBodyVisibility(null,true));
+                    Add("Всичко",()=>SetFilter(PickKind.All));return menu;
+                }
+                if(SelectionKind==PickKind.Sketches){
+                    int sourceId=SketchAt(pt);
+                    if(sourceId>0){
+                        Add("Покажи контурите",()=>ShowSketches(sourceId));
+                        if(Part.Steps.First(s=>s.Id==sourceId).Form==null)Add("Редактирай скицата",()=>EditSourceSketch(sourceId));
+                    }
+                    Add("Всичко",()=>SetFilter(PickKind.All));return menu;
+                }
+                var edge=SelectionKind is PickKind.All or PickKind.Edges?DrawOrHitRims(pt):null;
                 if(edge!=null){
                     Header(EdgeLengthText(body.Rims[edge]));
                     Add("Закръгляне",()=>StartRims(false,initial:edge));

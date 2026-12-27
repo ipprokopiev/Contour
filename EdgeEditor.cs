@@ -23,7 +23,7 @@ partial class Contour {
         try{
             var basis=index<0?body:BuildPart(Part.Steps.Take(index));
             rim=new(){Bevel=bevel,Index=index,Base=basis,
-                Selected=old?.Treatment.Edges.ToList()??(initial==null?[]:[initial]),
+                Selected=old?.Treatment.Edges.ToList()??(initial==null||pickedEdges.Contains(initial)?[..pickedEdges]:[initial]),
                 Field=new(){Text=DepthText(old?.Depth??2)}};
         }catch(InvalidOperationException ex){status.Text=ex.Message;return;}
         picked=over=0;choosingPlane=false;requestedCut=null;
@@ -73,17 +73,31 @@ partial class Contour {
         rimTimer.Stop();rim=null;view.Capture=false;
         if(apply){Push();FinishSketch(e.Result);}else Choose(0);
     }
-    EdgeRef DrawOrHitRims(Point? point=null){
-        var e=rim??new RimEdit{Base=body};
+    EdgeRef DrawOrHitRims(Point? point=null,bool vertices=false){
+        var e=rim??new RimEdit{Base=body,Selected=pickedEdges,Hot=hoverEdge};
         var (r,d,z,k)=view.Basis(e.Base,yaw,elevation,modelZoom);
         Vector2 Project(Vector3 w){
             var v=(w-e.Base.Center)*k;
             return new(view.Width/2f+modelPan.X+Vector3.Dot(v,r),view.Height/2f+modelPan.Y+Vector3.Dot(v,d));
         }
         PointF P(Vector2 v)=>new(v.X,v.Y);
+        if(vertices&&point==null){
+            void Mark(Vector3 vertex,Color color){
+                var c=Project(vertex);
+                view.PathGL(9,color,Enumerable.Range(0,20).Select(i=>P(c+new Vector2(MathF.Cos(i*MathF.PI/10),MathF.Sin(i*MathF.PI/10))*6)));
+            }
+            if(hoverVertex is {} h)Mark(h,sideB);
+            if(chosenVertex is {} v){
+                Mark(v,blue);var c=Project(v);
+                view.LabelAt($"X {Num(v.X)}   Y {Num(v.Y)}   Z {Num(v.Z)} мм",c.X,c.Y<45?c.Y+27:c.Y-27,blue,Color.White,view.AxisFont);
+            }
+            return null;
+        }
+        if(vertices)hoverVertex=null;
         bool Hidden(Vector2 p,float depth){
             static float Cross(Vector2 u,Vector2 v)=>u.X*v.Y-u.Y*v.X;
             foreach(var face in e.Base.Faces){
+                if(Browsing&&hiddenBodies.Contains(face.BodyKey))continue;
                 var a=Project(face.A);var u=Project(face.B)-a;var v=Project(face.C)-a;
                 float det=Cross(u,v);
                 if(Math.Abs(det)<.0001f)continue;
@@ -98,8 +112,18 @@ partial class Contour {
         float best=100,front=float.NegativeInfinity;
         Vector2 anchor=default;
         foreach(var (id,pts) in e.Base.Rims){
+            if(Browsing&&hiddenBodies.Contains(id.Body))continue;
             if(point is {} mouse){
                 var cursor=new Vector2(mouse.X,mouse.Y);
+                if(vertices){
+                    void Check(Vector3 v){
+                        var screen=Project(v);float distance=Vector2.DistanceSquared(cursor,screen),z0=Vector3.Dot(z,v);
+                        if((distance<best-1||distance<=best&&z0>front)&&!Hidden(screen,z0)){
+                            hoverVertex=v;best=distance;front=z0;
+                        }
+                    }
+                    Check(pts[0]);Check(pts[^1]);continue;
+                }
                 for(int i=1;i<pts.Length;i++){
                     var a=Project(pts[i-1]);var delta=Project(pts[i])-a;
                     float t=Math.Clamp(Vector2.Dot(cursor-a,delta)/Math.Max(.0001f,delta.LengthSquared()),0,1);
@@ -114,7 +138,7 @@ partial class Contour {
                 if(e.Selected.LastOrDefault()==id)anchor=Project(pts.Length==2?(pts[0]+pts[1])/2:pts[pts.Length/2]);
             }
         }
-        if(point==null&&e.Selected.Count>0){
+        if(rim!=null&&point==null&&e.Selected.Count>0){
             Parse(e.Field.Text,out var size);
             e.Handle=new(anchor.X,Math.Clamp(anchor.Y-34-(float)size*k,20,Math.Max(20,view.Height-20)));
             view.PathGL(1,blue,[P(anchor),P(e.Handle)],3);

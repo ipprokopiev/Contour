@@ -19,6 +19,7 @@ partial class Contour {
     int ItemAt(Point point){
         using var pen=new Pen(Color.Black,10);
         return doc.list.FindLastIndex(o=>{
+            if(!AcceptItem(TypeOf(o)))return false;
             using var path=new GraphicsPath();
             var pts=Geometry(o);
             if(pts.Length==2)path.AddLines(pts);else path.AddPolygon(pts);
@@ -68,6 +69,7 @@ partial class Contour {
         List<int> marks=drag.Extend?CurrentMarks():[];
         var box=drag.Box;
         for(int i=0;i<doc.list.Count;i++){
+            if(!AcceptItem(TypeOf(doc.list[i])))continue;
             var pts=Geometry(doc.list[i]);
             if(pts.All(v=>v.X>=box.Left&&v.X<=box.Right&&v.Y>=box.Top&&v.Y<=box.Bottom))marks.Add(i);
         }

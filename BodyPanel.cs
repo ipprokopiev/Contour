@@ -6,17 +6,19 @@ partial class Contour {
     void HighlightBody(string key){hotBody=key;view.Invalidate();}
     void BodyList(){
         if(hiddenBodies.Count>0)right.Controls.Add(ActionButton("Покажи всички","\uE7B3",216,()=>SetBodyVisibility(null,true)));
-        string selected=null;
+        string selected=chosenBody;
         List<SoftButton> rows=[];
         foreach(var (id,volume) in body.Bodies){
             string name=BrowserName("B"+id,"Тяло "+id);
             void Rename()=>RenameNode("B"+id,name);
             var row=BrowserButton(name,()=>{
                 selected=selected==id?null:id;
+                if(SelectionKind==PickKind.Bodies)chosenBody=selected;
                 foreach(var b in rows){b.Chosen=b.Name=="body"+selected;b.Invalidate();}
                 HighlightBody(selected);
             },Rename);
             row.Name="body"+id;row.Height=34;row.Margin=new Padding(3,0,3,0);
+            row.Chosen=id==selected;
             help.SetToolTip(row,$"{name} · {Num(volume/1000)} см³\nДесен бутон за изолиране или преименуване");
             BrowserMenu(row,("Изолирай",()=>SetBodyVisibility(id,true)),("Покажи всички",()=>SetBodyVisibility(null,true)),("Преименувай",Rename));
             row.TextAlign=ContentAlignment.MiddleLeft;

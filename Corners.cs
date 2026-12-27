@@ -10,6 +10,7 @@ partial class Contour {
     (Corner Target,Point Pixel)? pendingCorner;
     void PointerDown(Point pixel){
         view.Focus();
+        if(SelectionKind==PickKind.Points){chosenPoint=SnapTo(pixel);view.Invalidate();return;}
         if(tool==0&&BeginSelection(pixel,AdditiveSelection))return;
         if(tool==7&&DimensionAt(pixel)==null&&NearestCorner(pixel) is Corner target){
             StartRadiusDrag(target,pixel);return;
@@ -21,6 +22,7 @@ partial class Contour {
         Begin(pixel,tool,false);
     }
     void PointerMove(Point pixel){
+        if(SelectionKind==PickKind.Points){view.Cursor=SnapTo(pixel)==null?Cursors.Cross:Cursors.Hand;return;}
         if(selectionDrag!=null){selectionDrag.End=pixel;view.Invalidate();return;}
         if(radiusDrag!=null){MoveRadiusDrag(pixel);return;}
         if(pendingCorner is { } press){
@@ -111,6 +113,7 @@ partial class Contour {
         return r>0?ArcAt(o,i,r,false).PointAt(0):ScreenPt(vertex.X,vertex.Y);
     }
     Corner? NearestCorner(Point pos){
+        if(SelectionKind!=PickKind.All)return null;
         Corner? match=null;
         double best=Math.Pow((CornerMode?17:11)*view.DeviceDpi/96d,2);
         for(int j=doc.list.Count-1;j>=-1;j--){
