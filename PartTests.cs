@@ -105,6 +105,7 @@ partial class Contour {
     void TestPartUI(){
         TestAdvancedUI();
         TestLoftUI();
+        TestDirectUI();
         TestBodiesUI();
         TestFrameSelection();
         TestRegionUI();

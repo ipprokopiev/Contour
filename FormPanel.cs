@@ -3,6 +3,7 @@ partial class Contour {
         public int Index;
         public PartStep Step;
         public PartStep DraftSection;
+        public PartBody DirectBase;
         public PartBody Preview;
         public Label Note;
         public SoftButton Apply;
@@ -11,15 +12,16 @@ partial class Contour {
         public Rectangle Label;
         public Point? Press;
         public double Initial,Scale;
-        public bool Angle=>Step.Form.Kind is "Revolve" or "Circular";
+        public bool Angle=>Step.Form.Kind is "Revolve" or "Circular" or "Draft";
     }
     void DrawFeatureSize(RenderMesh camera){
         var e=feature;
         if(e.Amount==null||e.Step.Form is {Kind:"Shell",Opening:null})return;
         string value=Parse(e.Amount.Text,out var size)?Num(size):"…";
         string prefix=e.Step.Form.Kind=="Loft"?"↕  Последен профил   ":"↕  ";
-        e.Label=view.LabelAt(prefix+value+(e.Angle?"°":" мм"),view.Width/2,view.Height-40,blue,Color.White,view.AxisFont);
-        if(e.Press==null)e.Scale=e.Angle?1:1/Math.Max(.01,view.Basis(camera,yaw,elevation,modelZoom).Factor);
+        bool scale=e.Step.Form.Kind=="Scale";
+        e.Label=view.LabelAt(prefix+value+(scale?" ×":e.Angle?"°":" мм"),view.Width/2,view.Height-40,blue,Color.White,view.AxisFont);
+        if(e.Press==null)e.Scale=scale?.01:e.Angle?1:1/Math.Max(.01,view.Basis(camera,yaw,elevation,modelZoom).Factor);
     }
     bool FeatureDown(MouseEventArgs mouse){
         if(feature is not {} e||mouse.Button!=MouseButtons.Left||!e.Label.Contains(mouse.Location))return false;
@@ -40,6 +42,14 @@ partial class Contour {
     readonly System.Windows.Forms.Timer featureTimer=new(){Interval=220};
     void FeatureMenu(){
         var menu=new ContextMenuStrip{Font=Ui(15)};
+        if(!SelectingRegions&&body.Bodies.Count>0){
+            var group=new ToolStripMenuItem("Директна редакция");
+            foreach(var kind in directKinds){
+                var button=group.DropDownItems.Add(new FormFeature(kind,null,0,0,2).Title,null,(_,_)=>StartDirect(kind));
+                button.Enabled=kind!="Combine"||body.Bodies.Count>1;
+            }
+            menu.Items.Add(group);menu.Items.Add(new ToolStripSeparator());
+        }
         var loft=menu.Items.Add("Преход между профили (Loft)",null,(_,_)=>StartForm("Loft"));
         loft.Enabled=!Part.Editing&&(SelectingRegions||Part.Steps.Any(IsSourceSketch));
         if(SelectingRegions&&SelectedKeys.Length>0){
@@ -61,6 +71,7 @@ partial class Contour {
         menu.Show(formsTool,0,formsTool.Height);
     }
     void StartForm(string kind,int index=-1){
+        if(directKinds.Contains(kind)){StartDirect(kind,index);return;}
         if(kind=="Loft"){StartLoft(index);return;}
         PartStep step;
         if(index>=0)step=Part.Steps[index];
@@ -91,6 +102,7 @@ partial class Contour {
     }
     void FeatureInspector(){
         var e=feature;var step=e.Step;var f=step.Form;
+        if(f.Direct!=null){DirectInspector(e);return;}
         if(f.Kind=="Loft"){LoftInspector(e);return;}
         bool shell=f.Kind=="Shell",mirror=f.Kind=="Mirror",rev=f.Kind=="Revolve",circle=f.Kind=="Circular";
         right.Controls.Add(Title(f.Title,218,14));

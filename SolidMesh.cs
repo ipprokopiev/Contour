@@ -25,7 +25,7 @@ sealed partial class PartBody {
     }
     void MeshPiece(string bodyKey,TopoDS_Shape solid,ref Vector3 min,ref Vector3 max){
         using var mesh=new BRepMesh_IncrementalMesh(solid,.025,false,.12,false);
-        var borders=new Dictionary<(Vector3,Vector3),(Vector3 a,Vector3 b,Vector3 n,bool smooth)>();
+        var borders=new Dictionary<(Vector3,Vector3),(Vector3 a,Vector3 b,Vector3 n,bool smooth,int plane)>();
         static Vector3 Key(Vector3 v)=>new(MathF.Round(v.X,4),MathF.Round(v.Y,4),MathF.Round(v.Z,4));
         using var explorer=new TopExp_Explorer(solid,TopAbs_ShapeEnum.TopAbs_FACE);
         foreach(var shape in explorer){
@@ -88,8 +88,10 @@ sealed partial class PartBody {
                 var a=nodes[i].Float();var b=nodes[j].Float();
                 var u=Key(a);var v=Key(b);
                 var key=(u.X,u.Y,u.Z).CompareTo((v.X,v.Y,v.Z))<0?(u,v):(v,u);
-                bool smooth=borders.TryGetValue(key,out var prior)&&Vector3.Dot(prior.n,normal)>.98;
-                borders[key]=(a,b,normal,smooth);
+                int planeId=plane==null?0:Planes.Count;
+                bool smooth=borders.TryGetValue(key,out var prior)&&Vector3.Dot(prior.n,normal)>.98
+                    &&(prior.plane==0||planeId==0||prior.plane==planeId);
+                borders[key]=(a,b,normal,smooth,planeId);
             }
         }
         foreach(var edge in borders.Values)if(!edge.smooth){

@@ -10,9 +10,15 @@ using OCC.Core.BRepAdaptor;
 
 record FormFeature(string Kind,string Body,int Axis,double Offset,int Count,double Second=0,SketchPlane Opening=null){
     [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public DirectEdit Direct{get;init;}
+    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public LoftSection[] Sections{get;init;}
     public bool Ruled{get;init;}
-    public string Title=>Kind switch{"Loft"=>"Преход (Loft)","Revolve"=>"Завъртане","Shell"=>"Кухо тяло","Mirror"=>"Огледално копие","Linear"=>"Линеен масив",_=>"Кръгов масив"};
+    public string Title=>Kind switch{
+        "PressPull"=>"Избутай / издърпай","MoveFace"=>"Премести лице","DeleteFace"=>"Премахни лице",
+        "SplitBody"=>"Раздели тяло","SplitFace"=>"Раздели лице","Draft"=>"Наклон на лице",
+        "Scale"=>"Мащабирай тяло","Combine"=>"Комбинирай тела",
+        "Loft"=>"Преход (Loft)","Revolve"=>"Завъртане","Shell"=>"Кухо тяло","Mirror"=>"Огледално копие","Linear"=>"Линеен масив",_=>"Кръгов масив"};
 }
 
 sealed partial class PartBody {
@@ -30,6 +36,7 @@ sealed partial class PartBody {
     public void FormBody(PartStep s){
         var f=s.Form;
         if(!solids.TryGetValue(f.Body,out var original))throw new InvalidOperationException("Липсва избраното тяло.");
+        if(f.Direct!=null){ApplyDirect(s,original);return;}
         if(f.Kind=="Shell"){
             if(s.Depth<=0||f.Opening==null)throw new InvalidOperationException("Изберете лице и положителна дебелина.");
             using var faces=new TopTools_ListOfShape();

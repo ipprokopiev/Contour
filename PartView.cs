@@ -41,6 +41,7 @@ partial class Contour {
             PartNote($"{Num(w)} × {Num(h)} мм",30);
             right.Controls.Add(ActionButton("Нова скица","\uE70F",220,()=>StartSketch(null),true));
             right.Controls.Add(ActionButton("Отмести / наклони","\uE809",220,CustomPlane,false,false));
+            right.Controls.Add(ActionButton("Избутай / издърпай","",220,()=>StartDirect("PressPull"),false,false));
         }else{
             PartNote("Изберете лице за нова скица или използвайте запазени контури.",61);
             if(Part.Steps.Any(s=>s.Import==null))right.Controls.Add(ActionButton("Покажи скиците","\uE7B3",218,()=>ShowSketches(),false,false));
@@ -57,6 +58,9 @@ partial class Contour {
             row.Detail=s.Import!=null?"Внесена основа":s.Suppressed?"Потисната":s.Form is {} f?Num(s.Depth)+(f.Kind is "Circular" or "Revolve"?"°":" мм")+(f.Kind is "Circular" or "Linear"?"   ×   "+f.Count:""):s.Treatment!=null?$"{Num(s.Depth)} мм   ·   {s.Treatment.Edges.Length} ръба":(s.Through?"Проходен":$"{Num(s.Inward?-s.Depth:s.Depth)} мм")+"   ·   "+
                 (s.SketchSource!=0?$"скица D{s.SketchSource}":s.Plane.Link is {} l?$"върху D{l.Source}":s.Plane.Name);
             if(!s.Suppressed&&s.SketchOnly)row.Detail=s.Plane.Name+"   ·   Само скица";
+            if(!s.Suppressed&&s.Form?.Direct is {} edit)row.Detail="Тяло "+s.Form.Body+"   ·   "+(s.Form.Kind switch{
+                "Combine"=>"Тяло "+edit.Tool,"DeleteFace"=>"Възстановяване","Scale"=>Num(s.Depth)+" ×",
+                "Draft"=>Num(s.Depth)+"°",_=>Num(s.Depth)+" мм"});
             if(!s.Suppressed&&s.Form?.Kind=="Loft")row.Detail=$"{s.Form.Sections.Length} профила · {ModeName(s.Mode)}";
             row.Margin=new Padding(1,1,1,1);right.Controls.Add(row);
         }
@@ -103,6 +107,7 @@ partial class Contour {
         if(pull?.PickEnd==true)shown=body;
         if(rim!=null){camera=rim.Base;shown=rim.Result??rim.Base;}
         if(feature?.Preview!=null)camera=shown=feature.Preview;
+        else if(feature?.DirectBase!=null)camera=shown=feature.DirectBase;
         if(axisDrag?.Preview is {} pose){shown=pose;camera=body;}
         var (r,d,depth,factor)=view.Basis(camera,yaw,elevation,modelZoom);
         if(showModelGrid)DrawFloor(camera,r,d,factor);
@@ -179,6 +184,10 @@ partial class Contour {
     }
     void PartMouseUp(MouseEventArgs e){
         if(feature!=null){
+            if(feature.DirectBase!=null&&FaceEdit(feature.Step.Form.Kind)&&feature.Step.Form.Direct.Face==null&&
+                feature.Press==null&&modelDrag==MouseButtons.Left&&!orbiting&&e.Button==MouseButtons.Left){
+                DirectPick(feature,e.Location);return;
+            }
             if(feature.Press is {} press){
                 if(Dist2(e.Location,press)>4)FeatureMove(e.Location);
                 else{feature.Amount.Focus();feature.Amount.SelectAll();}
