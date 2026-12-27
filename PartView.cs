@@ -100,6 +100,7 @@ partial class Contour {
         var camera=SelectingRegions?regionView.Camera:jointMode?.Camera??pull?.Camera??shown;
         if(rim!=null){camera=rim.Base;shown=rim.Result??rim.Base;}
         if(feature?.Preview!=null)camera=shown=feature.Preview;
+        if(axisDrag?.Preview is {} pose){shown=pose;camera=body;}
         var (r,d,depth,factor)=view.Basis(camera,yaw,elevation,modelZoom);
         if(showModelGrid)DrawFloor(camera,r,d,factor);
         int selected=inspection==null?picked:inspection.First?.Component??0;
@@ -116,6 +117,7 @@ partial class Contour {
         if(rim!=null)DrawOrHitRims();
         if(feature!=null)DrawFeatureSize(camera);
         DrawJointMarkers(r,d,factor);
+        if(CanManipulate)DrawManipulator();
         DrawCube(r,d,depth);
         if(reviewing)view.LabelAt($"Преглед до D{Part.Steps[activeStep].Id}  ·  Esc за край",view.Width/2,30,blue,Color.White);
         var o=new PointF(57,view.Height-53);

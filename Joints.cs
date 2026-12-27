@@ -40,6 +40,9 @@ record Joint(JointAnchor Moving,JointAnchor Target,double Twist=0,bool Flip=fals
         bool opposite=(Target.Radius==0)!=Flip;
         var m=Matrix4x4.Transpose(Frame(Moving.Normal))*Matrix4x4.CreateRotationZ((float)((Twist%360)*Math.PI/180))*
             Frame(Target.Normal*(opposite?-1:1))*Contour.Orientation(parent);
+        return EulerAngles(m);
+    }
+    internal static P3 EulerAngles(Matrix4x4 m){
         double cy=Math.Sqrt(m.M11*m.M11+m.M12*m.M12);
         double x=cy>1e-6?Math.Atan2(m.M23,m.M33):Math.Atan2(-m.M32,m.M22);
         double z=cy>1e-6?Math.Atan2(m.M12,m.M11):0;

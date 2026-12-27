@@ -83,8 +83,9 @@ partial class Contour:Form {
     labels["thickness"]="Дебелина";labels["bendRadius"]="Вътрешен радиус";labels["kFactor"]="K-фактор";
     view.Render=()=>{Draw();DrawExtra();DrawSnap();if(!inModel)DrawSelection();DrawPickedPoint();DrawInspection();};
     view.MouseLeave+=(_,_)=>{SetHover(null);SetSnap(null);ClearFilterHover();if(over!=0||cubeHover!=0||hotSide!=0){over=cubeHover=hotSide=0;view.Invalidate();}};
-    view.MouseWheel+=(_,e)=>ZoomAt(e.Location,e.Delta);
+    view.MouseWheel+=(_,e)=>{if(axisDrag==null)ZoomAt(e.Location,e.Delta);};
     view.MouseDown+=(_,e)=>{
+        if(axisDrag!=null)return;
         if(inModel&&navMode!=null&&e.Button==MouseButtons.Left){
             view.Focus();navLast=e.Location;view.Capture=true;return;
         }
@@ -116,6 +117,7 @@ partial class Contour:Form {
         if(panning)Pan(e.Location);else PointerMove(e.Location);
     };
     view.MouseUp+=(_,e)=>{
+        if(axisDrag!=null){if(e.Button==MouseButtons.Left)ReleaseAxis(e.Location);return;}
         if(navLast!=null&&e.Button==MouseButtons.Left){Navigate(e.Location);SetNavigation(null);return;}
         if(e.Button==MouseButtons.Right){
             if(menuPress is not {} start)return;
@@ -143,6 +145,7 @@ partial class Contour:Form {
         }
     };
     view.MouseCaptureChanged+=(_,_)=>{
+        if(!view.Capture&&axisDrag!=null)CancelAxis();
         if(!view.Capture&&navLast!=null)SetNavigation(null);
         if(!view.Capture&&Slice!=null)Slice.Drag=null;
         if(!view.Capture)menuPress=null;
@@ -269,6 +272,7 @@ partial class Contour:Form {
     if((wasPart||Part!=null)&&wasModel!=inModel)Fit();
  }}
  protected override bool ProcessCmdKey(ref Message m,Keys k){
+    if(axisDrag!=null){if(k==Keys.Escape)CancelAxis();return true;}
     if(navMode!=null&&k==Keys.Escape){SetNavigation(null);return true;}
     if(!editor.Visible&&k==(Keys.Control|Keys.O)){LoadFile();return true;}
     if(editor.Visible){

@@ -112,12 +112,14 @@ partial class Contour {
             s.Drag=(e.X,s.Candidate.Joint.Travel.Position(s.Candidate));return;
         }
         if(Part!=null&&(CubeDown(e)||FeatureDown(e)||RimDown(e)||PullDown(e)))return;
+        if(e.Button==MouseButtons.Left&&BeginAxis(e.Location))return;
         if(Part==null&&inspection==null&&EdgeDown(e))return;
         partPress=e.Location;orbiting=false;
         view.Focus();modelDrag=e.Button;lastModelPoint=e.Location;
         view.Capture=true;view.Cursor=Cursors.SizeAll;
     }
     void ModelMove(MouseEventArgs e){
+        if(axisDrag!=null){MoveAxisHandle(e.Location);return;}
         if(SectionMove(e.Location))return;
         if(jointMode?.Drag is {} drag){
             var t=jointMode.Candidate.Joint.Travel;
@@ -131,6 +133,7 @@ partial class Contour {
             if(modelDrag==MouseButtons.None){
                 int cube=CubeHit(e.Location);
                 if(cube!=cubeHover){cubeHover=cube;view.Invalidate();}
+                if(CanManipulate&&HoverAxis(e.Location,cube!=0))return;
                 if(cube==0&&SpecialPick){FilterHover(e.Location);return;}
                 int hit=cube!=0||pull!=null?0:PartHit(e.Location);
                 if(pull!=null)view.Cursor=cube!=0||pull.Label.Contains(e.Location)||PullHit(pull,e.Location)!=null?Cursors.Hand:Cursors.Default;

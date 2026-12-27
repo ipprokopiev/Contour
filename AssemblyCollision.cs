@@ -37,11 +37,21 @@ partial class Contour {
         var goal=desired;
         double angle=goal.Joint.Twist-start.Joint.Twist,shift=goal.Gap-start.Gap;
         if(angle==0&&shift==0)return null;
+        Component At(double t)=>goal with{Gap=start.Gap+t*shift,Joint=goal.Joint with{Twist=start.Joint.Twist+t*angle,Travel=null}};
+        var hit=SweepAssembly(session.Id,session.Original,angle,shift,At,out double fraction);
+        if(hit==null)return null;
+        var limited=At(fraction);
+        desired=limited with{Joint=limited.Joint with{Travel=travel}};
+        if(!travel.Allows(travel.Position(desired)))desired=start;
+        return hit;
+    }
+    ContactPair? SweepAssembly(int id,PartBody original,double angle,double shift,Func<double,Component> at,out double fraction){
+        fraction=1;
         // A rigid branch moves together. A bounds-based link can also change
         // its position relative to its parent when the parent rotates.
         int[] branch=new int[Parts.Count+1];
-        branch[session.Id]=session.Id;
-        for(int i=session.Id+1;i<=Parts.Count;i++){
+        branch[id]=id;
+        for(int i=id+1;i<=Parts.Count;i++){
             int parent=branch[Parts[i-1].Parent];
             if(parent!=0)branch[i]=angle!=0&&Parts[i-1].Joint==null?i:parent;
         }
@@ -49,9 +59,8 @@ partial class Contour {
         for(int i=1;i<branch.Length;i++)for(int j=1;j<branch.Length;j++)
             if(branch[i]!=0&&(branch[j]==0||branch[i]>branch[j]))pairs.Add(new(i,j));
         if(pairs.Count==0)return null;
-        Component At(double t)=>goal with{Gap=start.Gap+t*shift,Joint=goal.Joint with{Twist=start.Joint.Twist+t*angle,Travel=null}};
         CollisionMesh[] Pose(double t,CollisionMesh[] fixedPose=null){
-            var parts=Parts.ToList();parts[session.Id-1]=At(t);
+            var parts=Parts.ToList();parts[id-1]=at(t);
             var scene=Assemble(new(){Components=parts},true);
             var meshes=new CollisionMesh[branch.Length];
             foreach(var group in scene.Faces.Where(f=>fixedPose==null||branch[f.BendId]!=0).GroupBy(f=>f.BendId))
@@ -84,7 +93,7 @@ partial class Contour {
         // One turn spans all possible poses of a purely rotary joint.
         double span=shift==0&&Math.Abs(angle)>360?360/Math.Abs(angle):1;
         // Bound chord error for long arms as well as limiting the angle.
-        double radius=Math.Max(1,session.Original.Extent.Length());
+        double radius=Math.Max(1,original.Extent.Length());
         double step=Math.Clamp(Math.Sqrt(8*.015/radius)*180/Math.PI,.25,2);
         int segments=Math.Max(1,(int)Math.Ceiling(Math.Abs(angle)*span/step));
         if(segments>1440)throw new InvalidOperationException("Променете отстоянието и ъгъла поотделно.");
@@ -95,10 +104,7 @@ partial class Contour {
             if(Search(span*(i-1)/segments,previous,t,next,0))break;
             previous=next;
         }
-        if(hit==null)return null;
-        var limited=At(stop);
-        desired=limited with{Joint=limited.Joint with{Travel=travel}};
-        if(!travel.Allows(travel.Position(desired)))desired=start;
+        fraction=stop;
         return hit;
     }
 }

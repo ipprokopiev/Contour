@@ -7,6 +7,7 @@ partial class Contour {
         savedSketch=null;history.Clear();redo.Clear();Open();Fit();
     }
     void SelectComponent(int id){
+        hotAxis=0;
         if(body.Contacts!=null)status.Text="    Щракнете върху детайл за избор   ·   Влачете за въртене";
         body.Contacts=null;
         picked=id;over=0;PanelFields();view.Invalidate();
@@ -83,6 +84,13 @@ partial class Contour {
                         [p.X,p.Y,p.Z,r.X,r.Y,r.Z],v=>v.All(x=>Math.Abs(x)<=1e7),"Абсолютни координати на габаритния център. Завъртане по ред X, Y, Z.");
                     if(a!=null)Change(c with{Center=new(a[0],a[1],a[2]),Rotation=new(a[3],a[4],a[5])});
                 },move:true);
+                if(!c.Fixed&&!c.Hidden){
+                    PartNote("Влачете стрелка или дъга. Щракнете за точно преместване или завъртане.",74);
+                    var stop=new CheckBox{Text="Спирай при контакт",Font=Ui(14,true),Width=216,Height=28,Checked=stopFreeMotion};
+                    stop.CheckedChanged+=(_,_)=>stopFreeMotion=stop.Checked;
+                    help.SetToolTip(stop,"За стрелките и дъгите. Проверява и скритите детайли.");
+                    right.Controls.Add(stop);
+                }
                 Button(c.Fixed?"Отключи":"Фиксирай",()=>Change(c with{Fixed=!c.Fixed}));
             }
             if(!c.Fixed&&index>0){
