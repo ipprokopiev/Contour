@@ -1,4 +1,3 @@
-using System.Numerics;
 using Item=System.Collections.Generic.Dictionary<string,double>;
 
 partial class Contour {
@@ -119,10 +118,7 @@ partial class Contour {
             }else{
                 var edge=DrawOrHitRims(pt);
                 if(edge!=null){
-                    var pts=body.Rims[edge];
-                    double length=0;
-                    for(int i=1;i<pts.Length;i++)length+=Vector3.Distance(pts[i-1],pts[i]);
-                    Header($"Ръб   ·   {(pts.Length>2?"≈ ":"")}{Num(length)} мм");
+                    Header(EdgeLengthText(body.Rims[edge]));
                     Add("Закръгляне",()=>StartRims(false,initial:edge));
                     Add("Фаска",()=>StartRims(true,initial:edge));
                 }

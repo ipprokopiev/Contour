@@ -12,7 +12,7 @@ partial class Contour {
     static Font Ui(float size,bool strong=false)=>new(strong?"Segoe UI Semibold":"Segoe UI",size,FontStyle.Regular,GraphicsUnit.Pixel);
     readonly Dictionary<int,SoftButton> tools=new();
     readonly ToolTip help=new(){InitialDelay=450,ReshowDelay=150};
-    SoftButton undoButton,fitButton,saveButton,modesButton,pdfButton;
+    SoftButton undoButton,fitButton,saveButton,modesButton,pdfButton,commands;
     Label zoomValue,position,documentTitle;
     string documentName="Нова скица";
     static SoftButton ActionButton(string text,string symbol,int width,Action run,bool primary=false,bool quiet=true){
@@ -115,7 +115,9 @@ partial class Contour {
             var b=ActionButton("",sign>0?"\uE710":"\uE738",42,()=>ZoomAt(new(view.Width/2,view.Height/2),sign*120));
             b.Dock=DockStyle.Right;b.AccessibleName=sign>0?"Приближи":"Отдалечи";help.SetToolTip(b,b.AccessibleName);return b;
         }
-        foot.Controls.AddRange([status,position,ZoomButton(-1),zoomValue,ZoomButton(1)]);
+        commands=ActionButton("S  ·  Команди","",116,ShowCommands);
+        commands.Dock=DockStyle.Right;help.SetToolTip(commands,"Бързи команди за текущия режим   ·   S");
+        foot.Controls.AddRange([status,position,commands,ZoomButton(-1),zoomValue,ZoomButton(1)]);
         editor.Controls.AddRange([view,left,right,partTools,foot,bar]);Controls.AddRange([editor,home]);LayoutBar();
         BuildPartTools();
         left.BackColor=secondary;
@@ -124,7 +126,8 @@ partial class Contour {
             var b=Btn(names[i],()=>{if(inModel)SwitchMetalView(false);Choose(i);},169);tools.Add(i,b);
             b.IconId=i;b.Quiet=true;b.Height=40;b.Margin=new Padding(1,1,1,1);
             b.MouseMove+=(_,e)=>{if(i>0&&e.Button==MouseButtons.Left&&!b.ClientRectangle.Contains(e.Location))b.DoDragDrop(i,DragDropEffects.Copy);};
-            help.SetToolTip(b,hint);left.Controls.Add(b);
+            var shortcut=SketchKey(i);
+            help.SetToolTip(b,shortcut==Keys.None?hint:hint+"   ·   "+shortcut);left.Controls.Add(b);
         }
         AddTool(0,"Изберете или преместете елемент.");
         left.Controls.Add(Rule(154));
@@ -146,6 +149,7 @@ partial class Contour {
         FormClosed+=(_,_)=>help.Dispose();
     }
     void RefreshHeader(){
+        commands.Enabled=pull==null&&rim==null&&feature==null&&extension==null&&jointMode==null;
         if(doc.metal==null&&Part==null)inModel=false;
         partTools.Visible=Part!=null&&body?.MeshOnly!=true;left.Visible=Part==null||!inModel;
         exchangeButton.Enabled=pull==null&&rim==null&&feature==null&&extension==null&&!reviewing&&!SelectingRegions;

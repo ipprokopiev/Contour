@@ -292,6 +292,7 @@ partial class Contour:Form {
             if(k==Keys.Escape)CancelRadiusDrag();
             return true;
         }
+        if(k is >=Keys.A and <=Keys.Z&&TryShortcut(k,(m.LParam.ToInt64()&(1L<<30))!=0))return true;
         if(k==(Keys.Control|Keys.S)){Save();return true;}
         if(k==(Keys.Control|Keys.P)&&CanExportDrawing){ExportDrawing();return true;}
         if(k==(Keys.Control|Keys.Y)){Redo();return true;}
@@ -696,6 +697,6 @@ partial class Contour:Form {
     foreach(int i in new[]{1,2,4,5,6}){Begin(new Point(view.Width/2,view.Height/2),i,true);view.Refresh();if(!view.Ready||!Valid(Selected))throw new Exception("OpenGL test");}
     MoveAxis("x",23.39);MoveAxis("y",22.61);view.Refresh();
     if(!view.Ready||rx.IsEmpty||Math.Abs(Selected["x2"]-53.39)>.001)throw new Exception("Move test");
-    Undo();TestCorners();TestDimensions();TestRadiusDrag();TestFolds();TestSnap();TestLocks();TestLayout();TestMetal();TestLinkUI();TestPartUI();TestAssembly(true);TestCanvasMenu();Close();
+    Undo();TestCorners();TestDimensions();TestRadiusDrag();TestFolds();TestSnap();TestLocks();TestLayout();TestMetal();TestLinkUI();TestPartUI();TestAssembly(true);TestCanvasMenu();TestShortcuts();Close();
  }
 }

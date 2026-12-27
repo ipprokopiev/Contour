@@ -45,8 +45,9 @@ partial class Contour {
     void AssemblyPanel(){
         if(jointMode!=null){JointPanel();return;}
         right.Controls.Add(Title($"Сглобка   ·   {Parts.Count}",218,15));
-        void Button(string text,Action run,bool primary=false,bool global=false){
+        void Button(string text,Action run,bool primary=false,bool global=false,bool move=false){
             var button=ActionButton(text,"",216,run,primary,false);
+            if(move){button.Name="moveComponent";help.SetToolTip(button,"Премести / завърти   ·   M");}
             if(!global||picked==0)button.Tag=run;
             right.Controls.Add(button);
         }
@@ -81,7 +82,7 @@ partial class Contour {
                     var a=Ask("Положение на детайла",["Център X (мм)","Център Y (мм)","Център Z (мм)","Около X (°)","Около Y (°)","Около Z (°)"],
                         [p.X,p.Y,p.Z,r.X,r.Y,r.Z],v=>v.All(x=>Math.Abs(x)<=1e7),"Абсолютни координати на габаритния център. Завъртане по ред X, Y, Z.");
                     if(a!=null)Change(c with{Center=new(a[0],a[1],a[2]),Rotation=new(a[3],a[4],a[5])});
-                });
+                },move:true);
                 Button(c.Fixed?"Отключи":"Фиксирай",()=>Change(c with{Fixed=!c.Fixed}));
             }
             if(!c.Fixed&&index>0){

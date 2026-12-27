@@ -22,11 +22,11 @@ partial class Contour {
         finishTool=Add("Завърши скицата",185,CompleteSketch,"Изберете затворени области за 3D операция.","\uE73E");
         finishTool.ForeColor=Color.White;finishTool.BackColor=blue;
         Separator();
-        addTool=Add("Изтегли",122,()=>StartFeature(false),"Добавете материал от скица.");
+        addTool=Add("Изтегли",122,()=>StartFeature(false),"Добавете материал от скица.   ·   E");
         addTool.IconId=9;
         cutTool=Add("Изрежи",115,()=>StartFeature(true),"Отнемете материал от съществуващ детайл.");
         cutTool.IconId=10;
-        filletTool=Add("Закръгляне",127,()=>StartRims(false),"Закръгляне на 3D ръбове");
+        filletTool=Add("Закръгляне",127,()=>StartRims(false),"Закръгляне на 3D ръбове   ·   F");
         bevelTool=Add("Фаска",92,()=>StartRims(true),"Симетрична фаска");
         formsTool=Add("Операции ▾",116,FeatureMenu,"Завъртане, кухо тяло, огледално копие и масиви");
         featureTimer.Tick+=(_,_)=>feature?.Update();
