@@ -1,10 +1,11 @@
 using System.Numerics;
 
 partial class Contour {
-    enum InspectKind { Geometry, Points, Centers, Clearance, Properties }
+    enum InspectKind { Geometry, Points, Centers, Clearance, Properties, Section }
     sealed class Inspection(InspectKind kind){
         public InspectKind Kind=kind;
         public InspectionHit First,Second;
+        public SectionState Slice;
         public InspectionValue Result;
     }
     Inspection inspection;
@@ -18,6 +19,7 @@ partial class Contour {
         if(NativePart||!inModel)yield return (InspectKind.Centers,"Между центрове");
         if(Parts!=null&&Parts.Count(c=>!c.Hidden)>1)yield return (InspectKind.Clearance,"Минимална хлабина");
         if(inModel)yield return (InspectKind.Properties,"Площ и обем");
+        if(inModel)yield return (InspectKind.Section,"Разрез");
     }
     void InspectionMenu(){
         var menu=new ContextMenuStrip{Font=Ui(15)};
@@ -35,6 +37,9 @@ partial class Contour {
         view.Focus();SetSnap(null);
         if(inModel&&InspectMesh?.Faces.Count is null or 0){status.Text="    Няма модел за измерване.";return;}
         inspection=new(kind);
+        if(kind==InspectKind.Section){
+            BeginSection();return;
+        }
         if(kind==InspectKind.Properties){
             try{inspection.Result=InspectProperties();}
             catch(Exception ex){inspection=null;status.Text="    "+ex.Message;PanelFields();return;}
@@ -46,10 +51,12 @@ partial class Contour {
         PanelFields();view.Invalidate();
     }
     void EndInspection(){
+        if(Slice?.Drag!=null)view.Capture=false;
         inspection=null;SetSnap(null);view.Focus();PanelFields();view.Invalidate();
-        status.Text="    Измерването приключи.";
+        status.Text="    Проверката приключи.";
     }
     void InspectionPanel(){
+        if(Slice!=null){SectionPanel();return;}
         var s=inspection;
         right.Controls.Add(Title("Проверка",218,16));
         foreach(var (kind,title) in InspectionModes()){
@@ -122,6 +129,7 @@ partial class Contour {
         return hit;
     }
     void InspectAt(Point pixel){
+        if(Slice!=null)return;
         var s=inspection;
         if(s.Kind==InspectKind.Properties)return;
         try{
@@ -150,6 +158,7 @@ partial class Contour {
         PanelFields();view.Invalidate();
     }
     void DrawInspection(){
+        if(Slice!=null){DrawSectionHandle();return;}
         if(inspection?.Result is not {} result)return;
         PointF Project(Vector3 p){
             if(!inModel)return ScreenPt(p.X,p.Y);

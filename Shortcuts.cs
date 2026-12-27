@@ -71,6 +71,7 @@ partial class Contour {
         if(inspectButton.Enabled){
             var pixel=view.PointToClient(Cursor.Position);
             Add(Keys.I,"Измерване",()=>StartInspection(DefaultInspection,pixel));
+            if(inModel)Add(Keys.None,"Разрез",()=>StartInspection(InspectKind.Section));
         }
         Add(Keys.Home,inModel?"Изометрия и цял изглед":"Цял лист",Fit);
         return list;

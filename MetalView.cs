@@ -27,7 +27,9 @@ partial class GLView {
         glEnable(0x0B71);glClear(0x100); // depth
         glEnable(0x8037);glPolygonOffset(1,2);
         glBegin(4);
-        foreach(var f in model.Faces){
+        var slice=model as SectionMesh;
+        for(int i=0;i<model.Faces.Count;i++){
+            var f=model.Faces[i];
             var n=Vector3.Cross(f.C-f.A,f.D-f.B);
             if(n.LengthSquared()<1e-22f)continue;
             n=Vector3.Normalize(n);
@@ -35,11 +37,12 @@ partial class GLView {
             float diffuse=Math.Max(0,Vector3.Dot(n,light));
             float spec=MathF.Pow(MathF.Max(0,Vector3.Dot(n,Vector3.Normalize(depth+light))),20);
             int value=(int)((f.Wall?72:120)+80*diffuse+25*spec);
-            if(model.Contacts?.Contains(f.BendId)==true)glColor3ub((byte)(185+diffuse*65),65,40);
+            if(slice!=null&&i>=slice.CapStart)glColor3ub(255,185,101);
+            else if(model.Contacts?.Contains(f.BendId)==true)glColor3ub((byte)(185+diffuse*65),65,40);
             else if(highlightBody!=null&&f.BodyKey==highlightBody)glColor3ub(44,(byte)(118+diffuse*55),245);
             else if(selected>0&&f.BendId==selected)glColor3ub((byte)(value/4),(byte)(value-26),(byte)(value/2+142));
             else if(hover>0&&f.BendId==hover)glColor3ub(101,188,253);
-            else if(model is PartBody){
+            else if(model is PartBody||slice?.PartShading==true){
                 int shade=(int)(146+73*diffuse+23*spec+10*n.Z);
                 glColor3ub((byte)(shade-9),(byte)(shade-2),(byte)Math.Min(255,shade+7));
             }else glColor3ub((byte)(value-15),(byte)(value+6),(byte)(value+27));
@@ -47,6 +50,11 @@ partial class GLView {
             Vertex(f.C);Vertex(f.D);Vertex(f.A);
         }
         glEnd();glDisable(0x8037);
+        if(slice!=null){
+            glLineWidth(1);glColor3ub(172,84,21);glBegin(1);
+            foreach(var (a,b) in slice.Hatch){Vertex(a);Vertex(b);}
+            glEnd();
+        }
         if(highlightSide>0&&model is MetalModel metal){
             glLineWidth(4);glColor3ub(0,112,245);glBegin(1);
             foreach(var edge in metal.FreeEdges.Where(e=>e.Side==highlightSide)){
@@ -98,6 +106,7 @@ partial class Contour {
         modelZoom=next;zoomValue.Text=Num(modelZoom*100)+" %";view.Invalidate();
     }
     void ModelDown(MouseEventArgs e){
+        if(SectionDown(e))return;
         if(e.Button==MouseButtons.Left&&ModifierKeys.HasFlag(Keys.Shift)&&jointMode is {Move:not null} s){
             view.Focus();view.Capture=true;view.Cursor=Cursors.SizeWE;
             s.Drag=(e.X,s.Candidate.Joint.Travel.Position(s.Candidate));return;
@@ -109,6 +118,7 @@ partial class Contour {
         view.Capture=true;view.Cursor=Cursors.SizeAll;
     }
     void ModelMove(MouseEventArgs e){
+        if(SectionMove(e.Location))return;
         if(jointMode?.Drag is {} drag){
             var t=jointMode.Candidate.Joint.Travel;
             jointMode.Move(drag.Value+(e.X-drag.X)*(t.Max-t.Min)/Math.Max(200,view.Width*.6));return;
@@ -158,8 +168,8 @@ partial class Contour {
             }
             view.LabelAt(line,view.Width/2,y,Color.White,navy);return;
         }
-        var shown=extension?.Preview??model;
-        view.Solid(shown,yaw,elevation,modelZoom,modelPan,sel+1,camera:extension?.Camera,highlightSide:extension?.Edge.Side??hotSide);
+        RenderMesh shown=Slice?.Mesh??(RenderMesh)extension?.Preview??model;
+        view.Solid(shown,yaw,elevation,modelZoom,modelPan,Slice==null?sel+1:0,camera:extension?.Camera,highlightSide:extension?.Edge.Side??hotSide);
         if(extension!=null)DrawExtension();
         var extent=shown.Extent;
         view.LabelAt($"Габарити   {Num(extent.X)} × {Num(extent.Y)} × {Num(extent.Z)} мм",

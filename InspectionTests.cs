@@ -6,6 +6,13 @@ partial class Contour {
         var source=new Sheet{part=new(){Steps=[Block(0) with{Id=1}]}};
         if(!ui){
             doc=source;RestorePart();
+            static double Area(SectionMesh mesh)=>mesh.Faces.Skip(mesh.CapStart).Sum(f=>
+                .5*(Vector3.Cross(f.B-f.A,f.C-f.A).Length()+Vector3.Cross(f.C-f.A,f.D-f.A).Length()));
+            var flat=new SectionMesh(body,Vector3.UnitZ,0,false,true,false);
+            if(flat.OpenContour||Math.Abs(Area(flat)-6000)>.01||flat.Hatch.Count==0)throw new Exception("Block section");
+            var plate=BuildPart([Block(0) with{Id=1},Block(0) with{Id=2,Cut=true,Items=[CircleAt(50,30,20)]}]);
+            var cut=new SectionMesh(plate,Vector3.UnitZ,2,true,false,false);
+            if(cut.OpenContour||Math.Abs(Area(cut)-5686)>2||cut.Hatch.Count!=0)throw new Exception($"Section hole {Area(cut)}");
             var edges=body.Rims.Keys.Where(k=>k.A.Z==1&&k.B.Z==1&&k.A.Y==k.B.Y).ToArray();
             BuildPart(Part.Steps,inspect:m=>{
                 if(Math.Abs(m.SurfaceArea()-18400)>.001)throw new Exception("Surface area");
@@ -25,6 +32,7 @@ partial class Contour {
                 if(Math.Abs(m.Inspect(new(default,Edge:rings[0])).Value-10*Math.PI)>.001)throw new Exception("Circumference");
             });
             var model=Assemble(new(){Components=[new("A",source),new("B",source,new(0,0,26.5))]});
+            if(Math.Abs(Area(new(model,Vector3.UnitX,0,false,true,true))-2400)>.1)throw new Exception("Assembly section");
             CollisionMesh Mesh(int i)=>new(model.Faces.Where(f=>f.BendId==i),false);
             if(Math.Abs(Mesh(1).Clearance(Mesh(2)).Value-6.5)>.001)throw new Exception("Clearance");
             return;
@@ -37,6 +45,16 @@ partial class Contour {
         EndInspection();
         if(original!=JsonSerializer.Serialize(doc)||!left.Enabled)throw new Exception("Inspection changed sketch");
         doc=source;Open();Fit();view.Refresh();
+        original=JsonSerializer.Serialize(doc);
+        StartInspection(InspectKind.Section);view.Refresh();
+        var grip=Slice.Handle;
+        if(!SectionDown(new(MouseButtons.Left,1,(int)grip.X,(int)grip.Y,0)))throw new Exception("Section grip");
+        var target=grip+Vector2.Normalize(Slice.Axis)*20;
+        SectionMove(new((int)target.X,(int)target.Y));view.Capture=false;view.Refresh();
+        if(Slice.Offset<=0)throw new Exception("Section drag");
+        SetSectionPlane("YZ",Vector3.UnitX);UpdateSection(-12);view.Refresh();
+        EndInspection();
+        if(original!=JsonSerializer.Serialize(doc))throw new Exception("Section changed part");
         StartInspection(InspectKind.Geometry);
         InspectAt(new(view.Width/2,view.Height/2));view.Refresh();
         if(inspection.Result==null||Math.Abs(inspection.Result.Value-6000)>.01)throw new Exception("3D face");

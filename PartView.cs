@@ -101,7 +101,8 @@ partial class Contour {
         DrawFloor(camera,r,d,factor);
         int selected=inspection==null?picked:inspection.First?.Component??0;
         int hover=inspection?.Second?.Component??over;
-        if(shown.Faces.Count>0)view.Solid(shown,yaw,elevation,modelZoom,modelPan,selected,SelectingRegions||feature?.Preview!=null?0:hover,camera,highlightBody:hotBody);
+        if(Slice is {} slice)view.Solid(slice.Mesh,yaw,elevation,modelZoom,modelPan,0,camera:camera);
+        else if(shown.Faces.Count>0)view.Solid(shown,yaw,elevation,modelZoom,modelPan,selected,SelectingRegions||feature?.Preview!=null?0:hover,camera,highlightBody:hotBody);
         if(SelectingRegions&&feature?.Preview==null)DrawRegions();
         if(pull!=null)DrawPull(pull);
         if(rim!=null)DrawOrHitRims();
