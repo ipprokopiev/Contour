@@ -4,7 +4,7 @@ using Item=System.Collections.Generic.Dictionary<string,double>;
 partial class Contour {
     enum Extra { None,Arc,Ellipse,Spline,Trim,Extend,Offset,Mirror,Project,Guide,Text,Linear,Circular }
     static string ExtraName(Extra mode)=>mode switch{
-        Extra.Arc=>"Дъга по три точки",Extra.Ellipse=>"Елипса",Extra.Spline=>"Сплайн",
+        Extra.Arc=>"Дъга по три точки",Extra.Ellipse=>"Елипса",Extra.Spline=>"Сплайн / NURBS",
         Extra.Trim=>"Подрежи",Extra.Extend=>"Удължи",Extra.Offset=>"Отмести контур",
         Extra.Mirror=>"Огледално копие",Extra.Project=>"Проектиране на ръб",
         Extra.Guide=>"Помощна геометрия",Extra.Text=>"Текст",Extra.Linear=>"Линейно размножаване",
@@ -84,7 +84,7 @@ partial class Contour {
             var hint=mode switch{
                 Extra.Arc=>"начало, точка върху дъгата, край",Extra.Ellipse=>"център, после ъгъл на рамката",
                 Extra.Spline=>"посочвайте точки · Enter за край или щракнете върху началото за затваряне",
-                Extra.Trim=>"посочете частта от права линия за премахване",Extra.Extend=>"посочете края на линия за удължаване",
+                Extra.Trim=>"посочете участък от линия или крива",Extra.Extend=>"посочете края на линия или крива за удължаване",
                 Extra.Mirror=>"две точки върху оста",Extra.Project=>"посочете проектиран ръб",
                 Extra.Text=>"посочете горния ляв ъгъл",_=>"посочете центъра"
             };
@@ -113,7 +113,12 @@ partial class Contour {
         MoveExtra(pixel);var p=cursorMM.Value;
         try{
             switch(extra){
-                case Extra.Trim:case Extra.Extend:CutLine(pixel,extra==Extra.Extend);return;
+                case Extra.Trim:case Extra.Extend:
+                    try{CutLine(pixel,extra==Extra.Extend);}
+                    catch(Exception ex) when(ex is not InvalidOperationException){
+                        throw new InvalidOperationException("Неуспешно пресичане. Проверете кривите и изберете друг участък.",ex);
+                    }
+                    return;
                 case Extra.Text:AddShapes(LetterPaths(lettering,p,options[0]));return;
                 case Extra.Project:
                     if(hotProjection==null)return;
@@ -135,12 +140,7 @@ partial class Contour {
         }catch(InvalidOperationException ex){status.Text="    "+ex.Message;}
     }
     void DrawExtra(){
-        if(!inModel&&extra==Extra.None&&!Multi&&Selected is {} o&&TypeOf(o)==9&&CurveOf(o) is (CurveType.Arc or CurveType.Spline)){
-            foreach(var p0 in ControlsOf(o)){
-                var vertex=ScreenPt(p0.x,p0.y);
-                view.PathGL(9,blue,Enumerable.Range(0,16).Select(i=>new PointF(vertex.X+4*MathF.Cos(i*MathF.PI/8),vertex.Y+4*MathF.Sin(i*MathF.PI/8))));
-            }
-        }
+        if(!inModel&&extra==Extra.None)DrawCurveHandles();
         if(extra==Extra.None||inModel)return;
         PointF P(PointD p)=>ScreenPt(p.x,p.y);
         foreach(var path in projected)view.PathGL(3,path==hotProjection?blue:sideB,path.Select(P),path==hotProjection?4:1);

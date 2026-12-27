@@ -13,14 +13,22 @@ using OCC.Core.GProp;
 using OCC.Core.TopoDS;
 using Item=System.Collections.Generic.Dictionary<string,double>;
 
-record Segment(PointD A,PointD B,string Key,PointD? Arc=null);
+record Segment(PointD A,PointD B,string Key,PointD? Arc=null,Item Exact=null,bool Backwards=false);
 static class ProfileKeys {
     public static bool IsFrame(string key)=>key=="frame"||key.StartsWith("frame#",StringComparison.Ordinal);
     // Stable across edits to dimensions, chamfers and fillets.
     public static string Loop(List<Segment> loop){
         if(loop.Count==0)throw new InvalidOperationException("Празен контур.");
         var key=loop[0].Key;
-        if(key.StartsWith("line."))return string.Join("+",loop.Select(e=>e.Key).Order(StringComparer.Ordinal));
+        if(key.StartsWith("line.")){
+            // Older histories keyed open spline boundaries by their twenty chords per span.
+            IEnumerable<string> Keys(Segment edge){
+                if(edge.Exact?.GetValueOrDefault("curve")!=3)return [edge.Key];
+                string prefix=edge.Key[..^1];
+                return Enumerable.Range(0,20*((int)edge.Exact["count"]-1)).Select(i=>prefix+i);
+            }
+            return string.Join("+",loop.SelectMany(Keys).Order(StringComparer.Ordinal));
+        }
         if(key.StartsWith("1."))return key;
         return key[..key.LastIndexOf('.')];
     }
@@ -86,10 +94,10 @@ partial class Contour {
                 int idx=lines.FindIndex(l=>Near(b,l[0].A,.001)||Near(b,l[^1].B,.001));
                 if(idx<0)throw new InvalidOperationException("Свържете краищата на правите линии в затворен контур.");
                 var next=lines[idx];lines.RemoveAt(idx);
-                if(!Near(b,next[0].A,.001))next=next.AsEnumerable().Reverse().Select(e=>e with{A=e.B,B=e.A}).ToList();
+                if(!Near(b,next[0].A,.001))next=next.AsEnumerable().Reverse().Select(e=>e with{A=e.B,B=e.A,Backwards=!e.Backwards}).ToList();
                 next[0]=next[0] with{A=b};loop.AddRange(next);
             }
-            if(loop.Count<3&&!loop.Any(e=>e.Arc!=null))throw new InvalidOperationException("Контурът изисква поне три върха.");
+            if(loop.Count<3&&!loop.Any(e=>e.Arc!=null||e.Exact!=null))throw new InvalidOperationException("Контурът изисква поне три върха.");
             loop[^1]=loop[^1] with{B=loop[0].A};paths.Add(loop);
         }
         // Keep legacy sketches unchanged unless the outer region was chosen.
@@ -104,6 +112,7 @@ sealed partial class PartBody {
     static TopoDS_Wire ProfileWire(PartStep s,List<Segment> loop){
         using var wire=new BRepBuilderAPI_MakeWire();
         foreach(var segment in loop){
+            if(segment.Exact!=null){using var exact=ExactEdge(s.Plane,segment);wire.Add(exact);continue;}
             var a=Point(s.Plane.World(segment.A));var b=Point(s.Plane.World(segment.B));
             if(segment.Arc is {} mid){
                 var m=Point(s.Plane.World(mid));
@@ -159,6 +168,9 @@ sealed partial class PartBody {
         public static Bounds For(List<Segment> loop){
             double x1=double.PositiveInfinity,y1=x1,x2=-x1,y2=-x1;
             foreach(var e in loop){
+                if(e.Exact!=null)foreach(var p in Contour.Enclosure(e.Exact)){
+                    x1=Math.Min(x1,p.x);x2=Math.Max(x2,p.x);y1=Math.Min(y1,p.y);y2=Math.Max(y2,p.y);
+                }
                 double dx=0,dy=0;
                 if(e.Arc is {} m){dx=m.x-(e.A.x+e.B.x)/2;dy=m.y-(e.A.y+e.B.y)/2;}
                 x1=Math.Min(x1,Math.Min(e.A.x,e.B.x)+Math.Min(0,dx));

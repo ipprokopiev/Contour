@@ -28,6 +28,12 @@ partial class Contour {
     static PathD OutlineForPicking(List<Segment> loop){
         PathD points=[];
         foreach(var edge in loop){
+            if(edge.Exact!=null){
+                var sample=SampleExact(edge.Exact);
+                if(edge.Backwards)sample.Reverse();
+                if(!ClosedCurve(edge.Exact))sample.RemoveAt(sample.Count-1);
+                points.AddRange(sample);continue;
+            }
             var a=edge.A;var b=edge.B;points.Add(a);
             if(edge.Arc is not {} mid)continue;
             double x=mid.x-a.x,y=mid.y-a.y,u=b.x-a.x,v=b.y-a.y;

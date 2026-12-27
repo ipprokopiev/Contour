@@ -85,6 +85,7 @@ partial class Contour:Form {
     view.MouseLeave+=(_,_)=>{SetHover(null);SetSnap(null);ClearFilterHover();if(over!=0||cubeHover!=0||hotSide!=0){over=cubeHover=hotSide=0;view.Invalidate();}};
     view.MouseWheel+=(_,e)=>{if(axisDrag==null)ZoomAt(e.Location,e.Delta);};
     view.MouseDown+=(_,e)=>{
+        if(curveDrag!=null)return;
         if(axisDrag!=null)return;
         if(inModel&&navMode!=null&&e.Button==MouseButtons.Left){
             view.Focus();navLast=e.Location;view.Capture=true;return;
@@ -117,6 +118,7 @@ partial class Contour:Form {
         if(panning)Pan(e.Location);else PointerMove(e.Location);
     };
     view.MouseUp+=(_,e)=>{
+        if(curveDrag!=null&&e.Button==MouseButtons.Left){EndHandle(true);return;}
         if(axisDrag!=null){if(e.Button==MouseButtons.Left)ReleaseAxis(e.Location);return;}
         if(navLast!=null&&e.Button==MouseButtons.Left){Navigate(e.Location);SetNavigation(null);return;}
         if(e.Button==MouseButtons.Right){
@@ -146,6 +148,7 @@ partial class Contour:Form {
         }
     };
     view.MouseCaptureChanged+=(_,_)=>{
+        if(!view.Capture&&curveDrag!=null)EndHandle(false);
         if(!view.Capture&&axisDrag!=null)CancelAxis();
         if(!view.Capture&&navLast!=null)SetNavigation(null);
         if(!view.Capture&&Slice!=null)Slice.Drag=null;
@@ -273,6 +276,7 @@ partial class Contour:Form {
     if((wasPart||Part!=null)&&wasModel!=inModel)Fit();
  }}
  protected override bool ProcessCmdKey(ref Message m,Keys k){
+    if(curveDrag!=null){if(k==Keys.Escape)EndHandle(false);return true;}
     if(axisDrag!=null){if(k==Keys.Escape)CancelAxis();return true;}
     if(navMode!=null&&k==Keys.Escape){SetNavigation(null);return true;}
     if(!editor.Visible&&k==(Keys.Control|Keys.O)){LoadFile();return true;}
@@ -353,6 +357,7 @@ partial class Contour:Form {
     Push();RemoveSketchItem(sel);Choose(0);
  }
  void Choose(int t,int index=-1,List<int> marks=null){
+    selectedPole=-1;
     conflicts.Clear();constraintStamp=null;
     StopExtra();
     inspection=null;
@@ -461,6 +466,7 @@ partial class Contour:Form {
             Width=218,Height=76,ForeColor=muted,Font=Ui(13)});
     }
     right.Controls.Add(error);
+    if(!locked&&TypeOf(o)==9&&CurveOf(o)==CurveType.Spline)SplineOptions(o);
     if(!locked&&TypeOf(o)==9&&CurveOf(o) is (CurveType.Spline or CurveType.Arc))EditCurvePoints(o);
     PinPanel(sel,o);LinkPanel(true);LinkPanel(false);
     if(Part==null)MetalControls(o,locked);

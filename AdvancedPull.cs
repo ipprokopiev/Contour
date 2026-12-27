@@ -6,6 +6,7 @@ using System.Text.Json.Serialization;
 
 record PullSpec(string Kind,double A=0,double B=0,double C=0,bool Model=false,SketchPlane Target=null,P3[] Rail=null,Dictionary<string,double> Guide=null){
     [JsonIgnore] public bool ArcRail=>Guide?.GetValueOrDefault("curve")==1;
+    [JsonIgnore] public bool NativeRail=>Guide?.GetValueOrDefault("curve") is 2 or 3;
     [JsonIgnore] public bool Drill=>Kind is "Hole" or "Counter" or "Sink" or "Tap" or "Stud";
     [JsonIgnore] public string Title=>Kind switch{
         "Hole"=>"Отвор","Counter"=>"Стъпаловиден отвор","Sink"=>"Конусен отвор",
@@ -24,6 +25,12 @@ partial class Contour {
     internal static P3[] GuideRail(PullSpec spec,SketchPlane plane,double x,double y,double sign,out double length){
         var g=spec.Guide;
         if(!OpenPath(g)||TypeOf(g)==2)throw new InvalidOperationException("Изберете отворена крива.");
+        if(spec.NativeRail){
+            using var curve=NativeCurve(g);
+            using var adaptor=new OCC.Core.Geom2dAdaptor.Geom2dAdaptor_Curve(curve);
+            length=OCC.Core.GCPnts.GCPnts_AbscissaPoint.Length(adaptor,1e-7);
+            return [plane.World(x,y)];
+        }
         var pts=spec.ArcRail?ControlsOf(g):ShapePath(g);
         if(pts.Count is <2 or >256||spec.ArcRail&&pts.Count!=3)throw new InvalidOperationException("Невалидна траектория.");
         var a=pts[0];
@@ -93,7 +100,7 @@ sealed partial class PartBody {
             PointD p=new(x+r,y),q=new(x-r,y);
             return [new(p,q,"circle",new(x,y+r)),new(q,p,"circle",new(x,y-r))];
         }
-        if(loop.Any(e=>e.Arc!=null))throw InvalidProfile("Изберете кръг или многоъгълник без дъги.");
+        if(loop.Any(e=>e.Arc!=null||e.Exact!=null))throw InvalidProfile("Изберете кръг или многоъгълник без дъги.");
         var polys=Clipper.InflatePaths(new PathsD{new PathD(loop.Select(e=>e.A))},offset,JoinType.Miter,EndType.Polygon,10,6);
         if(polys.Count!=1||polys[0].Count!=loop.Count)throw InvalidProfile("Намалете наклона или дебелината.");
         var pts=polys[0];
@@ -119,13 +126,28 @@ sealed partial class PartBody {
         var loop=SingleProfile(s,profiles);
         var path=s.Spec.Rail;
         if(s.Spec.Guide==null&&(path==null||path.Length<2||path.Length>256))throw InvalidProfile("Невалидна траектория.");
-        var x=(loop.Min(e=>e.A.x)+loop.Max(e=>e.A.x))/2;
-        var y=(loop.Min(e=>e.A.y)+loop.Max(e=>e.A.y))/2;
+        var points=loop.SelectMany(e=>e.Exact==null?new[]{e.A}:Contour.SampleExact(e.Exact).AsEnumerable()).ToArray();
+        var x=(points.Min(p=>p.x)+points.Max(p=>p.x))/2;
+        var y=(points.Min(p=>p.y)+points.Max(p=>p.y))/2;
         var world=s.Spec.Guide!=null?Contour.GuideRail(s.Spec,s.Plane,x,y,Math.Sign(s.Depth),out _):
             path.Select((p,i)=>s.Plane.World(x+p.X,y+p.Y)+s.Plane.N*(i==0?0:s.Depth+p.Z-1)).ToArray();
         return s with{Spec=s.Spec with{Rail=world}};
     }
     static TopoDS_Wire SweepWire(PartStep s){
+        if(s.Spec.NativeRail){
+            using var curve=Contour.NativeCurve(s.Spec.Guide);
+            var start=curve.Value(curve.FirstParameter());
+            var tangent=curve.DN(curve.FirstParameter(),1);
+            double len=tangent.Magnitude();
+            if(len<1e-9)throw InvalidProfile("Проверете допирателната в началото на траекторията.");
+            double tx=tangent.X()/len,ty=tangent.Y()/len;
+            var normal=s.Plane.N*Math.Sign(s.Depth);
+            var u=normal*tx-s.Plane.U*ty;var v=normal*ty+s.Plane.U*tx;
+            var frame=new SketchPlane("XZ",s.Spec.Rail[0]-u*start.X()-v*start.Y(),u,v);
+            using var edge=ExactEdge(frame,new(default,default,"rail",Exact:s.Spec.Guide));
+            using var builder=new BRepBuilderAPI_MakeWire(edge);
+            return builder.Wire();
+        }
         if(s.Spec.ArcRail){
             var pts=s.Spec.Rail;
             using var arc=new OCC.Core.GC.GC_MakeArcOfCircle(Point(pts[0]),Point(pts[1]),Point(pts[2]));

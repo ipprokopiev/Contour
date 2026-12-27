@@ -12,13 +12,39 @@ partial class Contour {
         void Pair(int code,object value){
             writer.WriteLine(code);writer.WriteLine(value is double d?d.ToString("0.############",CultureInfo.InvariantCulture):value);
         }
-        void Entity(string kind,string layer){Pair(0,kind);Pair(8,layer);}
+        bool modern=doc.list.Any(o=>TypeOf(o)==9&&CurveOf(o) is CurveType.Spline or CurveType.Ellipse);
+        int handle=256;
+        void Entity(string kind,string layer){
+            Pair(0,kind);
+            if(modern){Pair(5,(handle++).ToString("X"));Pair(100,"AcDbEntity");}
+            Pair(8,layer);
+            if(modern)Pair(100,kind switch{"ARC" or "CIRCLE"=>"AcDbCircle","SPLINE"=>"AcDbSpline","ELLIPSE"=>"AcDbEllipse",_=>"AcDbLine"});
+        }
         void Start(double x,double y){Pair(10,x);Pair(20,doc.h-y);}
         void Line(PointD a,PointD b,string layer="CUT"){
             if(Math.Abs(a.x-b.x)+Math.Abs(a.y-b.y)<1e-9)return;
             Entity("LINE",layer);Start(a.x,a.y);Pair(11,b.x);Pair(21,doc.h-b.y);
         }
         void Edge(Segment edge){
+            if(edge.Exact is {} o){
+                if(CurveOf(o)==CurveType.Ellipse){
+                    var e=EllipseOf(o);
+                    Entity("ELLIPSE","CUT");Start(e.Center.x,e.Center.y);Pair(30,0);
+                    Pair(11,e.A*Math.Cos(e.Rotation));Pair(21,-e.A*Math.Sin(e.Rotation));Pair(31,0);
+                    Pair(40,e.B/e.A);
+                    double start=ClosedCurve(o)?0:((-(e.Start+e.Sweep)%Math.Tau)+Math.Tau)%Math.Tau;
+                    Pair(41,start);Pair(42,start+e.Sweep);
+                }else{
+                    var net=Net(o);bool rational=net.Weights.Any(w=>w!=1);
+                    Entity("SPLINE","CUT");Pair(210,0);Pair(220,0);Pair(230,1);
+                    Pair(70,8+(ClosedCurve(o)?1:0)+(rational?4:0));Pair(71,3);
+                    Pair(72,net.Poles.Count+4);Pair(73,net.Poles.Count);Pair(74,0);
+                    for(int i=0;i<=net.Spans;i++)for(int j=0;j<(i==0||i==net.Spans?4:3);j++)Pair(40,i);
+                    if(rational)foreach(double w in net.Weights)Pair(41,w);
+                    foreach(var p in net.Poles){Start(p.x,p.y);Pair(30,0);}
+                }
+                return;
+            }
             var a=edge.A;var b=edge.B;
             if(edge.Arc is not {} m){Line(a,b);return;}
             double x=m.x-a.x,y=m.y-a.y,u=b.x-a.x,v=b.y-a.y;
@@ -28,13 +54,17 @@ partial class Contour {
             double cy=a.y+((u*u+v*v)*x-(x*x+y*y)*u)/det;
             double Angle(PointD p)=>(360+Math.Atan2(cy-p.y,p.x-cx)*180/Math.PI)%360;
             Entity("ARC","CUT");Start(cx,cy);Pair(40,Math.Sqrt(Math.Pow(cx-a.x,2)+Math.Pow(cy-a.y,2)));
+            if(modern)Pair(100,"AcDbArc");
             Pair(50,Angle(det<0?a:b));Pair(51,Angle(det<0?b:a));
         }
-        Pair(0,"SECTION");Pair(2,"HEADER");Pair(9,"$ACADVER");Pair(1,"AC1009");
+        Pair(0,"SECTION");Pair(2,"HEADER");Pair(9,"$ACADVER");Pair(1,modern?"AC1015":"AC1009");
         Pair(9,"$INSUNITS");Pair(70,4);Pair(9,"$MEASUREMENT");Pair(70,1);
-        Pair(0,"ENDSEC");Pair(0,"SECTION");Pair(2,"TABLES");Pair(0,"TABLE");Pair(2,"LAYER");Pair(70,5);
+        Pair(0,"ENDSEC");Pair(0,"SECTION");Pair(2,"TABLES");Pair(0,"TABLE");Pair(2,"LAYER");
+        if(modern){Pair(5,"2");Pair(100,"AcDbSymbolTable");}Pair(70,5);
         foreach(var (layer,color) in new[]{("0",7),("CUT",7),("BEND_UP",5),("BEND_DOWN",1),("MARK",3)}){
-            Pair(0,"LAYER");Pair(2,layer);Pair(70,0);Pair(62,color);Pair(6,"CONTINUOUS");
+            Pair(0,"LAYER");
+            if(modern){Pair(5,(handle++).ToString("X"));Pair(100,"AcDbSymbolTableRecord");Pair(100,"AcDbLayerTableRecord");}
+            Pair(2,layer);Pair(70,0);Pair(62,color);Pair(6,"CONTINUOUS");
         }
         Pair(0,"ENDTAB");Pair(0,"ENDSEC");Pair(0,"SECTION");Pair(2,"ENTITIES");
         var frame=new PartStep(SketchPlane.Principal(0,doc.w,doc.h),doc.w,doc.h,[],1,false,doc.Fields());
@@ -113,6 +143,27 @@ partial class Contour {
             switch(type){
                 case "ENDSEC":entities=false;break;
                 case "LINE":Line(P(),P(11),layer);break;
+                case "ELLIPSE":{
+                    double angle=Math.Atan2(Get(21),Get(11)),a=Math.Sqrt(Get(11)*Get(11)+Get(21)*Get(21));
+                    double start=Get(41),end=Get(42,Math.Tau),sweep=end-start;
+                    if(sweep<=0)sweep+=Math.Tau;
+                    if(a<=0||Get(40)<=0||Get(40)>1||sweep<=0||sweep>Math.Tau+1e-8){skipped.Add(type);break;}
+                    var oval=EllipseItem(P(),2*a,2*a*Get(40));oval["rotation"]=-angle;
+                    if(sweep<Math.Tau-1e-8){oval["closed"]=0;oval["start"]=-end;oval["sweep"]=sweep;}
+                    items.Add(oval);break;
+                }
+                case "SPLINE":{
+                    double[] Values(int code)=>data.Where(pair=>pair.Code==code).Select(pair=>Number(pair.Value)).ToArray();
+                    var xs=Values(10);var ys=Values(20);var weights=Values(41);var knots=Values(40);
+                    if(Get(71)!=3||xs.Length<4||xs.Length%3!=1||xs.Length!=ys.Length||knots.Length!=xs.Length+4||
+                        weights.Length!=0&&weights.Length!=xs.Length||weights.Any(w=>w<=0||w>1e6)||
+                        knots.GroupBy(x=>x).Any(g=>g.Count()!=(g.Key==knots[0]||g.Key==knots[^1]?4:3))){
+                        skipped.Add(type);break;
+                    }
+                    var net=new SplineNet(new PathD(xs.Zip(ys,(x,y)=>new PointD(x,y))),
+                        weights.Length==0?Enumerable.Repeat(1d,xs.Length).ToArray():weights);
+                    items.Add(net.ToItem(((int)Get(70)&1)!=0));break;
+                }
                 case "CIRCLE":items.Add(CircleAt(Get(10),Get(20),Get(40)*2));break;
                 case "ARC":{
                     double cx=Get(10),cy=Get(20),r=Get(40);
@@ -157,7 +208,8 @@ partial class Contour {
             foreach(var k in o.Keys.ToArray()){
                 if(k is "x" or "x2")o[k]=(o[k]-left)*scale;
                 if(k is "y" or "y2")o[k]=(top-o[k])*scale;
-                if(k=="d")o[k]*=scale;
+                if(k is "d" or "w" or "h"||k.StartsWith("px")||k.StartsWith("hx"))o[k]*=scale;
+                if(k.StartsWith("py")||k.StartsWith("hy"))o[k]*=-scale;
                 if(!double.IsFinite(o[k])||Math.Abs(o[k])>1e8)throw new InvalidDataException("Невалидна координата.");
             }
         }

@@ -10,7 +10,18 @@ partial class Contour {
             var center=map(new(o["x"],o["y"]));result=new(o){["x"]=center.x,["y"]=center.y};
         }else if(TypeOf(o)==6){
             result=LineItem(map(new(o["x"],o["y"])),map(new(o["x2"],o["y2"])));
-        }else if(TypeOf(o)==9&&CurveOf(o)!=CurveType.Ellipse){
+        }else if(TypeOf(o)==9&&CurveOf(o)==CurveType.Spline){
+            var net=Net(o);
+            result=new SplineNet(new PathD(net.Poles.Select(map)),net.Weights).ToItem(ClosedCurve(o));
+        }else if(TypeOf(o)==9&&CurveOf(o)==CurveType.Ellipse){
+            var e=EllipseOf(o);var c=map(e.Center);var a=map(e.At(0));var b=map(e.At(Math.PI/2));
+            result=EllipseItem(c,e.A*2,e.B*2);
+            result["rotation"]=Math.Atan2(a.y-c.y,a.x-c.x);
+            if(!ClosedCurve(o)){
+                bool reverse=(a.x-c.x)*(b.y-c.y)<(a.y-c.y)*(b.x-c.x);
+                result["closed"]=0;result["start"]=reverse?-e.Start-e.Sweep:e.Start;result["sweep"]=e.Sweep;
+            }
+        }else if(TypeOf(o)==9){
             result=CurveItem(ControlsOf(o).Select(map),ClosedCurve(o),CurveOf(o));
         }else result=CurveItem(ShapePath(o).Select(map),!OpenPath(o));
         result.Remove("locked");result.Remove("uid");
@@ -81,13 +92,15 @@ partial class Contour {
             double distance=Math.Pow(start.X+t*dx-at.X,2)+Math.Pow(start.Y+t*dy-at.Y,2);
             if(distance<nearest){nearest=distance;index=i;}
         }
-        if(index<0)throw new InvalidOperationException("Щракнете върху права линия.");
+        if(CutCurveAt(at,extend,nearest))return;
+        if(index<0)throw new InvalidOperationException("Щракнете върху линия или крива.");
         if(OwnerLocked(index)||doc.Links.Any(l=>l.Uses(index)))throw new InvalidOperationException("Линията е заключена или има връзки.");
         var o=doc.list[index];var line=ShapePath(o);var a=line[0];var b=line[1];
         double x=b.x-a.x,y=b.y-a.y,sq=x*x+y*y;
         if(sq<1e-12)throw new InvalidOperationException("Линия без дължина.");
         var m=World(at);double hit=((m.X-a.x)*x+(m.Y-a.y)*y)/sq;
         List<double> cuts=[];
+        using var straight=Straight(a,b);
         foreach(var other in doc.list){
             if(other==o||TypeOf(other)==2)continue;
             if(TypeOf(other)==1){
@@ -95,6 +108,9 @@ partial class Contour {
                 double z=t*t-(u*u+v*v-other["d"]*other["d"]/4)/sq;
                 if(z>=0){cuts.Add(t-Math.Sqrt(z));cuts.Add(t+Math.Sqrt(z));}
                 continue;
+            }
+            if(ExactSketchCurve(other)){
+                cuts.AddRange(Crossings(straight,[other]).Select(t=>t/Math.Sqrt(sq)));continue;
             }
             var p=ShapePath(other);
             for(int i=0;i<p.Count-(OpenPath(other)?1:0);i++){

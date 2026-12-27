@@ -3,6 +3,7 @@ using System.Text.Json;
 
 partial class Contour {
     void TestCurves(){
+        TestExactCurves();
         doc=new(){part=new()};
         var arc=CurveItem([new(10,30),new(20,20),new(30,30)],false,CurveType.Arc);
         var chord=SegmentAt(10,30,30,30);
@@ -25,6 +26,7 @@ partial class Contour {
         if(!dxf.Contains("ARC")||dxf.Contains("CIRCLE"))throw new Exception("DXF arc / guide");
     }
     void TestCurveUI(){
+        TestHandleUI();
         doc=new(){w=100,h=60};Open();Fit();view.Refresh();
         Point At(double x,double y)=>Point.Round(ScreenPt(x,y));
         StartExtra(Extra.Arc);PointerDown(At(10,30));PointerDown(At(20,20));PointerDown(At(30,30));view.Refresh();

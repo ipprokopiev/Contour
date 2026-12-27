@@ -9,7 +9,7 @@ partial class Contour {
         var plane=s.Plane;
         yield return new(s.Id,"end",plane.Origin+plane.N*s.Depth,plane.N);
         foreach(var edge in paths.SelectMany(p=>p)){
-            if(edge.Arc!=null)continue;
+            if(edge.Arc!=null||edge.Exact!=null)continue;
             var a=plane.World(edge.A);var b=plane.World(edge.B);
             yield return new(s.Id,edge.Key,a,(b-a).Cross(plane.N).Unit());
         }

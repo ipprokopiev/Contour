@@ -25,7 +25,9 @@ partial class Contour {
     }
     static Item EllipseItem(PointD center,double w,double h)=>new(){{"t",9},{"x",center.x},{"y",center.y},{"w",w},{"h",h},{"curve",2},{"closed",1}};
     static bool ValidCurve(Item o){
-        if(CurveOf(o)==CurveType.Ellipse)return ClosedCurve(o)&&o.GetValueOrDefault("w")>0&&o.GetValueOrDefault("h")>0;
+        if(CurveOf(o)==CurveType.Ellipse)return o.GetValueOrDefault("w")>0&&o.GetValueOrDefault("h")>0&&
+            (ClosedCurve(o)||o.GetValueOrDefault("sweep") is >0 and <Math.Tau);
+        if(CurveOf(o)==CurveType.Spline&&o.Any(k=>k.Key.StartsWith("wt")&&!(k.Value>0&&k.Value<=1e6)))return false;
         double n=o.GetValueOrDefault("count");
         if(n%1!=0||n<(ClosedCurve(o)?3:2)||n>10000)return false;
         for(int i=1;i<n;i++)if(!o.ContainsKey("px"+i)||!o.ContainsKey("py"+i))return false;
@@ -56,9 +58,7 @@ partial class Contour {
         switch(CurveOf(o)){
             case CurveType.Arc:
                 var arc=OutlineForPicking([new(pts[0],pts[2],"arc",pts[1])]);arc.Add(pts[2]);return arc;
-            case CurveType.Ellipse:
-                return new(Enumerable.Range(0,128).Select(i=>new PointD(o["x"]+o["w"]*.5*Math.Cos(i*Math.Tau/128),o["y"]+o["h"]*.5*Math.Sin(i*Math.Tau/128))));
-            case CurveType.Spline:return SplinePath(pts,ClosedCurve(o));
+            case CurveType.Ellipse:case CurveType.Spline:return SampleExact(o);
             default:return pts;
         }
     }
@@ -67,6 +67,8 @@ partial class Contour {
             var v=ControlsOf(o);return [new(v[0],v[2],key,v[1])];
         }
         var p=CurvePoints(o);List<Segment> edges=[];
+        if(CurveOf(o) is CurveType.Ellipse or CurveType.Spline)
+            return [new(p[0],ClosedCurve(o)?p[0]:p[^1],key+".edge0",Exact:o)];
         for(int i=0;i<p.Count-(ClosedCurve(o)?0:1);i++)edges.Add(new(p[i],p[(i+1)%p.Count],key+".edge"+i));
         return edges;
     }
