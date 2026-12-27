@@ -156,7 +156,7 @@ partial class Contour {
             catch(InvalidOperationException ex){metalError=ex.Message;}
             catch(Exception){metalError="Проверете размерите и контурите на детайла.";}
         }
-        view.Grid(0,0);
+        if(showModelGrid)view.Grid(0,0);
         if(model==null){
             view.LabelAt("Проверете разгъвката",view.Width/2,view.Height/2-60,warning,Color.White);
             int y=view.Height/2-18;string line="";

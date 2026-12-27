@@ -156,6 +156,7 @@ partial class Contour {
         inspectButton.Chosen=inspection!=null;inspectButton.Invalidate();
         commands.Enabled&=inspection==null;
         if(doc.metal==null&&Part==null)inModel=false;
+        PlaceViewBar();
         partTools.Visible=Part!=null&&body?.MeshOnly!=true;left.Visible=Part==null||!inModel;
         exchangeButton.Enabled=pull==null&&rim==null&&feature==null&&extension==null&&!reviewing&&!SelectingRegions;
         RefreshPartTools();

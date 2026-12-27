@@ -79,11 +79,15 @@ partial class Contour:Form {
     Icon=new Icon(typeof(Contour),"Contour.Assets.Contour.ico");
     MinimumSize=new Size(960,620);Size=new Size(1320,840);StartPosition=FormStartPosition.CenterScreen;
     BuildEditor();
+    BuildViewBar();
     labels["thickness"]="Дебелина";labels["bendRadius"]="Вътрешен радиус";labels["kFactor"]="K-фактор";
     view.Render=()=>{Draw();DrawSnap();if(!inModel)DrawSelection();DrawInspection();};
     view.MouseLeave+=(_,_)=>{SetHover(null);SetSnap(null);if(over!=0||cubeHover!=0||hotSide!=0){over=cubeHover=hotSide=0;view.Invalidate();}};
     view.MouseWheel+=(_,e)=>ZoomAt(e.Location,e.Delta);
     view.MouseDown+=(_,e)=>{
+        if(inModel&&navMode!=null&&e.Button==MouseButtons.Left){
+            view.Focus();navLast=e.Location;view.Capture=true;return;
+        }
         if(inspection!=null&&!inModel&&e.Button==MouseButtons.Left){InspectAt(e.Location);return;}
         if(e.Button==MouseButtons.Right){
             if(e.Button==Control.MouseButtons&&!dragging&&!panning&&selectionDrag==null&&radiusDrag==null){
@@ -107,11 +111,12 @@ partial class Contour:Form {
             }
             return;
         }
-        if(inModel){ModelMove(e);return;}
+        if(inModel){if(!Navigate(e.Location))ModelMove(e);return;}
         if(inspection!=null&&!panning){SnapTo(e.Location);return;}
         if(panning)Pan(e.Location);else PointerMove(e.Location);
     };
     view.MouseUp+=(_,e)=>{
+        if(navLast!=null&&e.Button==MouseButtons.Left){Navigate(e.Location);SetNavigation(null);return;}
         if(e.Button==MouseButtons.Right){
             if(menuPress is not {} start)return;
             bool click=!menuPanning&&Dist2(start,e.Location)<16;
@@ -138,6 +143,7 @@ partial class Contour:Form {
         }
     };
     view.MouseCaptureChanged+=(_,_)=>{
+        if(!view.Capture&&navLast!=null)SetNavigation(null);
         if(!view.Capture&&Slice!=null)Slice.Drag=null;
         if(!view.Capture)menuPress=null;
         if(!view.Capture&&jointMode?.Drag!=null){jointMode.Drag=null;view.Cursor=Cursors.Hand;}
@@ -262,6 +268,7 @@ partial class Contour:Form {
     if((wasPart||Part!=null)&&wasModel!=inModel)Fit();
  }}
  protected override bool ProcessCmdKey(ref Message m,Keys k){
+    if(navMode!=null&&k==Keys.Escape){SetNavigation(null);return true;}
     if(!editor.Visible&&k==(Keys.Control|Keys.O)){LoadFile();return true;}
     if(editor.Visible){
         if(inspection!=null){

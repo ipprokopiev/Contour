@@ -98,7 +98,7 @@ partial class Contour {
         if(rim!=null){camera=rim.Base;shown=rim.Result??rim.Base;}
         if(feature?.Preview!=null)camera=shown=feature.Preview;
         var (r,d,depth,factor)=view.Basis(camera,yaw,elevation,modelZoom);
-        DrawFloor(camera,r,d,factor);
+        if(showModelGrid)DrawFloor(camera,r,d,factor);
         int selected=inspection==null?picked:inspection.First?.Component??0;
         int hover=inspection?.Second?.Component??over;
         if(Slice is {} slice)view.Solid(slice.Mesh,yaw,elevation,modelZoom,modelPan,0,camera:camera);

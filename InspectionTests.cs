@@ -39,12 +39,20 @@ partial class Contour {
         }
         doc=new(){w=100,h=60,list=[CircleAt(20,30,10),CircleAt(80,30,10)]};Open();Fit();view.Refresh();
         var original=JsonSerializer.Serialize(doc);
+        if(viewBar.Visible)throw new Exception("View toolbar in sketch");
         StartInspection(InspectKind.Centers);
         InspectAt(Point.Round(ScreenPt(20,30)));InspectAt(Point.Round(ScreenPt(80,30)));view.Refresh();
         if(inspection.Result?.Value!=60||!view.Ready)throw new Exception("2D centers");
         EndInspection();
         if(original!=JsonSerializer.Serialize(doc)||!left.Enabled)throw new Exception("Inspection changed sketch");
         doc=source;Open();Fit();view.Refresh();
+        if(!viewBar.Visible||viewBar.Bottom>view.Height)throw new Exception("View toolbar");
+        panButton.PerformClick();navLast=new(10,20);Navigate(new(24,22));SetNavigation(null);
+        if(modelPan.X!=14||modelPan.Y!=2||navMode!=null)throw new Exception("View pan");
+        orbitButton.PerformClick();navLast=new(10,20);Navigate(new(30,40));SetNavigation(null);
+        var angle=yaw;FrameModel();
+        if(yaw!=angle||angle==Math.PI/4||modelZoom<=0)throw new Exception("Frame orientation");
+        Fit();view.Refresh();
         original=JsonSerializer.Serialize(doc);
         StartInspection(InspectKind.Section);view.Refresh();
         var grip=Slice.Handle;

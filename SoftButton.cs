@@ -27,6 +27,28 @@ class SoftButton:Button {
         var state=g.Save();g.TranslateTransform(x,y);g.ScaleTransform(size/24f,size/24f);
         using var p=new Pen(color,1.8f){LineJoin=LineJoin.Round,StartCap=LineCap.Round,EndCap=LineCap.Round};
         switch(id){
+            case 11:
+                g.DrawEllipse(p,7,7,10,10);
+                g.DrawArc(p,1,7,22,10,175,310);
+                g.DrawLines(p,new Point[]{new(17,13),new(21,17),new(23,12)});
+                break;
+            case 12:
+                for(int i=0;i<4;i++){
+                    g.DrawLine(p,12,12,12,2);
+                    g.DrawLines(p,new Point[]{new(8,6),new(12,2),new(16,6)});
+                    g.TranslateTransform(12,12);g.RotateTransform(90);g.TranslateTransform(-12,-12);
+                }
+                break;
+            case 13:
+                g.DrawRectangle(p,7,8,10,8);
+                for(int i=0;i<4;i++){
+                    g.DrawLines(p,new Point[]{new(2,7),new(2,2),new(7,2)});
+                    g.TranslateTransform(12,12);g.RotateTransform(90);g.TranslateTransform(-12,-12);
+                }
+                break;
+            case 14:
+                for(int i=3;i<=21;i+=6){g.DrawLine(p,i,3,i,21);g.DrawLine(p,3,i,21,i);}
+                break;
             case 0:g.DrawPolygon(p,new Point[]{new(4,3),new(21,12),new(13,14),new(10,21)});break;
             case 1:g.DrawEllipse(p,3,3,18,18);g.DrawLine(p,9,12,15,12);g.DrawLine(p,12,9,12,15);break;
             case 2:g.DrawRectangle(p,2,5,20,14);p.DashPattern=[1,2];g.DrawLine(p,12,5,12,19);break;
@@ -78,7 +100,7 @@ class SoftButton:Button {
                 TextRenderer.DrawText(g,Detail,small,new Rectangle(39,Height/2,Width-45,20),Color.FromArgb(86,99,117),flags);
             }else if(IconId>=0){
                 int icon=Height>36?20:17;
-                DrawTool(g,IconId,fg,13,(Height-icon)/2,icon);
+                DrawTool(g,IconId,fg,Text.Length==0?(Width-icon)/2:13,(Height-icon)/2,icon);
                 textRect.X+=43;textRect.Width-=51;
             }else if(Symbol.Length>0){
                 int start=Text.Length==0?0:Math.Max(5,(Width-23-TextRenderer.MeasureText(Text,Font).Width)/2);
