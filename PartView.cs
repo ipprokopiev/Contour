@@ -58,7 +58,10 @@ partial class Contour {
     }
     void SketchActions(){
         right.Controls.Add(Caption((Part.Editing?$"Редакция D{Part.Steps[StepCount].Id}":"Скица")+"   ·   "+Part.Draft.Name,220));
-        PartNote(StepCount==0?"За плоча с отвори натиснете „Изтегли“ и изберете областта около кръговете.":"Натиснете „Завърши скицата“, за да изберете контури за изтегляне или изрязване.",78);
+        if(Part.Editing){
+            right.Controls.Add(ApplySketchButton());
+            PartNote("За друг избор на контури натиснете „Завърши скицата“. Промените важат за всички операции с тази скица.",98);
+        }else PartNote(StepCount==0?"За плоча с отвори натиснете „Изтегли“ и изберете областта около кръговете.":"Натиснете „Завърши скицата“, за да изберете контури за изтегляне или изрязване.",78);
         right.Controls.Add(ActionButton("Откажи скицата","\uE711",220,CancelSketch));
         right.Controls.Add(Rule(216));
     }

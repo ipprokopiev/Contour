@@ -43,9 +43,9 @@ partial class Contour {
             right.Controls.Add(ActionButton("Размери и формули","\uE9D9",220,()=>ParameterDialog(index),true));
             int source=s.SketchSource==0?s.Id:s.SketchSource;
             if(!reviewing)right.Controls.Add(ActionButton($"Покажи скица D{source}","\uE7B3",220,()=>ShowSketches(source),false,false));
-            if(s.SketchSource==0)
-                right.Controls.Add(ActionButton("Редактирай скицата","\uE70F",220,()=>BeginSketch(s.Plane,s.Width,s.Height,s),false,false));
-            else right.Controls.Add(ActionButton($"Към източника D{source}","\uE72B",220,()=>
+            var edit=ActionButton(s.SketchSource==0?"Редактирай скицата":$"Редактирай скица D{source}","\uE70F",220,()=>EditSourceSketch(source),false,false);
+            edit.Name="editSource";right.Controls.Add(edit);
+            if(s.SketchSource!=0)right.Controls.Add(ActionButton($"Към източника D{source}","\uE72B",220,()=>
                 SelectOperation(Part.Steps.FindIndex(step=>step.Id==source))));
             if(!reviewing&&s.Items.Count>0){
                 var copy=ActionButton("Копирай скицата","\uE8C8",220,()=>BeginSketch(s.Plane,s.Width,s.Height,s,true));

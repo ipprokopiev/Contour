@@ -48,6 +48,30 @@ partial class Contour {
             StepCount==0?"Начертайте профил или изтеглете цялата рамка без скицирани елементи.":"Равнината минава през началото на осите в центъра на рамката.");
         if(size!=null)BeginSketch(SketchPlane.Principal(index,size[0],size[1]),size[0],size[1]);
     }
+    void EditSourceSketch(int id){
+        var source=Part.Steps.FirstOrDefault(s=>s.Id==id);
+        if(source==null||source.Suppressed||source.Import!=null||source.Treatment!=null||source.Form!=null)return;
+        BeginSketch(source.Plane,source.Width,source.Height,source);
+    }
+    void ApplySketchChanges(){
+        view.Focus();
+        if(CornerMode&&corners.Count>0){if(previewSize==null)return;ApplyCorners();}
+        var original=Part.Steps[StepCount];
+        try{
+            var rebuilt=PreviewProfile(original.Cut,original.Depth,original.Through,original.Operation,original.TargetBodies,true);
+            Push();FinishSketch(rebuilt);
+            status.Text=$"    Скица D{original.Id} е обновена заедно със зависимите операции.";
+        }catch(InvalidOperationException ex){
+            MessageBox.Show(this,ex.Message+"\nМоделът е запазен. Проверете контурите и зависимите операции.",
+                "Редакция на скица",MessageBoxButtons.OK,MessageBoxIcon.Warning);
+        }
+    }
+    SoftButton ApplySketchButton(){
+        var button=ActionButton("Приложи промените","\uE73E",218,ApplySketchChanges,true);
+        button.Name="applySketch";button.Enabled=!SelectingRegions||SelectedKeys.Length>0;
+        help.SetToolTip(button,"Запази дълбочината и преизчисли всички операции, които използват скицата.");
+        return button;
+    }
     void BeginSketch(SketchPlane plane,double w,double h,PartStep edit=null,bool copy=false){
         var intent=requestedCut;
         Push();
@@ -115,7 +139,7 @@ partial class Contour {
         var next=PreviewProfile(cut,depth);
         Push();FinishSketch(next);
     }
-    PartBody PreviewProfile(bool cut,double depth,bool through=false,BodyMode mode=BodyMode.Auto,string[] targets=null){
+    PartBody PreviewProfile(bool cut,double depth,bool through=false,BodyMode mode=BodyMode.Auto,string[] targets=null,bool sketchOnly=false){
         if(Reusing)return PreviewSaved(cut,depth,through,mode,targets);
         if(doc.list.Count==0&&StepCount>0)
             throw new InvalidOperationException("Начертайте затворена фигура върху равнината.");
@@ -125,7 +149,7 @@ partial class Contour {
         if(Part.Editing){
             var old=all[StepCount];
             var expressions=new Dictionary<string,string>(old.Expressions);
-            if(through||step.Inward!=old.Inward)expressions.Remove("depth");
+            if(!sketchOnly&&(through||step.Inward!=old.Inward))expressions.Remove("depth");
             // Explicit sketch edits replace only the expressions they touch.
             void Changed(string key,double a,double b){if(Math.Abs(a-b)>1e-8)expressions.Remove(key);}
             Changed("depth",old.Depth,depth);Changed("w",old.Width,doc.w);Changed("h",old.Height,doc.h);
@@ -141,7 +165,10 @@ partial class Contour {
             int uid=(int)old.Items.Select(o=>o.GetValueOrDefault("uid")).DefaultIfEmpty().Max();
             var items=doc.list.Select(o=>new Item(o)).ToList();
             foreach(var o in items)if(!o.ContainsKey("uid"))o["uid"]=++uid;
-            all[StepCount]=step with{Id=old.Id,Name=old.Name,Items=items,Expressions=expressions};
+            all[StepCount]=sketchOnly
+                ?old with{Width=doc.w,Height=doc.h,Items=items,Frame=step.Frame,Links=step.Links,
+                    Regions=Part.SelectedRegions??old.Regions,Expressions=expressions}
+                :step with{Id=old.Id,Name=old.Name,Items=items,Expressions=expressions};
         }else all.Add(step);
         return BuildPart(all);
     }

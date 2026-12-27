@@ -88,5 +88,23 @@ partial class Contour {
         if(SelectedKeys.Length!=3)throw new Exception("Select visible profiles");
         ProcessCmdKey(ref m,Keys.Escape);
         if(SelectingRegions||!inModel)throw new Exception("Exit sketch list");
+        doc=JsonSerializer.Deserialize<Sheet>(JsonSerializer.Serialize(doc));Open();Fit();
+        double before=body.Volume;
+        SelectOperation(3);Click("editSource");
+        if(!Part.Editing||StepCount!=1||doc.list.Count!=3)throw new Exception("Edit reused source");
+        doc.list[1]["d"]=10;
+        Click("applySketch");view.Refresh();
+        if(!inModel||Part.Steps.Count!=5||Part.Steps[3].Items[1]["d"]!=10||
+            !Part.Steps[3].Through||Part.Steps[1].Depth!=-6)throw new Exception("Update reused cut");
+        CheckVolume(body,before+15*24*Math.PI);
+        ShowSketches();Click("editSketch2");
+        doc.list[0]["d"]=12;
+        finishTool.PerformClick();Click("applySketch");
+        CheckVolume(body,before+(15*24+6*13)*Math.PI);
+        ShowSketches();Click("editSketch1");
+        doc.w=170;Click("applySketch");
+        if(Part.Steps.Count!=5||Part.Steps[0].Width!=170||Part.Steps[0].Depth!=15)
+            throw new Exception("Edit extrusion after cuts");
+        CheckVolume(body,before+(15*24+6*13)*Math.PI+10*90*15);
     }
 }

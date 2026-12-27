@@ -166,9 +166,10 @@ partial class Contour {
         int count=SelectedKeys.Length;
         right.Controls.Add(Title(Reusing?"Скици на детайла":"Избор на контури",220,14));
         if(Reusing){
-            PartNote("Изберете контури от една или няколко скици. Влачете избран контур за обща дълбочина.",94);
+            PartNote("Натиснете молива за редакция или изберете контури от една или няколко скици за нова операция.",94);
             right.Controls.Add(ActionButton("Към детайла","\uE72B",218,HideSketches,false,false));
         }else{
+            if(Part.Editing)right.Controls.Add(ApplySketchButton());
             PartNote("Щракнете за избор на една или повече области. Влачете избрана област за дълбочина.",88);
             right.Controls.Add(ActionButton("Редактирай скицата","\uE70F",220,EditContours,false,false));
         }

@@ -36,12 +36,19 @@ partial class Contour {
             }
             SetAreas(keys.ToArray());
         });
-        group.Bounds=new(40,0,177,49);group.Name="sketch"+id;
+        group.Bounds=new(40,0,source.Form==null?137:177,49);group.Name="sketch"+id;
         group.Symbol=count==areas.Length?"\uE73E":"\uE739";
         group.Detail=visible?$"{source.Plane.Name}   ·   {count} от {areas.Length}":"Скрита";
         group.Chosen=count>0;
         help.SetToolTip(group,"Избери или откажи всички контури от тази скица.");
-        row.Controls.AddRange([eye,group]);right.Controls.Add(row);
+        row.Controls.AddRange([eye,group]);
+        if(source.Form==null){
+            var edit=ActionButton("","\uE70F",38,()=>EditSourceSketch(id),false,false);
+            edit.Name="editSketch"+id;edit.Bounds=new(179,5,38,38);
+            edit.AccessibleName=$"Редактирай скица D{id}";
+            help.SetToolTip(edit,edit.AccessibleName);row.Controls.Add(edit);
+        }
+        right.Controls.Add(row);
     }
     IEnumerable<SketchArea> ChosenAreas()=>regionView.Areas.Where(a=>SelectedKeys.Contains(a.Key));
 
