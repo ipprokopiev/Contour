@@ -35,7 +35,7 @@ partial class Contour {
         var name=Input("Наименование",24,85,315,38,documentName);
         var number=Input("Номер на чертежа",355,85,141,16,"001");
         var revision=Input("Ревизия",512,85,68,6,"01");
-        var material=Input("Материал",24,154,270,30);
+        var material=Input("Материал",24,154,270,30,doc.metal?.Rule?.Material is {} stock&&stock!="Без материал"?stock:"");
         var owner=Input("Собственик",310,154,270,30);
         var author=Input("Изработил",24,223,270,18);
         var approved=Input("Одобрил",310,223,270,18);

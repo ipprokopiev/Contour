@@ -201,7 +201,7 @@ partial class Contour {
     void PreviewExtension(){
         var s=extension;
         s.Next=null;s.Preview=null;s.Camera=null;s.Amount=0;
-        bool error=false;
+        bool error=false,advisory=false;
         try{
             if(!Parse(s.Field.Text,out double amount)||amount<0)
                 throw new InvalidOperationException("Въведете положително число в мм.");
@@ -220,8 +220,16 @@ partial class Contour {
             }
             var sheet=s.Next??doc;
             s.Note.Text=$"Разгъвка   {Num(sheet.w)} × {Num(sheet.h)} мм\nДебелина   {Num(sheet.metal.Thickness)} мм";
+            if(sheet.metal.Rule!=null){
+                var issues=PressWarnings(sheet);
+                if(issues.Count>0){
+                    s.Note.Height=96;
+                    s.Note.Text=$"Разгъвка   {Num(sheet.w)} × {Num(sheet.h)} мм\nПроверки ({issues.Count}) · {issues[0]}";
+                    advisory=true;
+                }
+            }
         }catch(InvalidOperationException ex){error=true;s.Note.Text=ex.Message;}
-        s.Frame.ShowError(error&&(s.Angle?.Error!=true&&s.Radius?.Error!=true));s.Note.ForeColor=error?warning:muted;
+        s.Frame.ShowError(error&&(s.Angle?.Error!=true&&s.Radius?.Error!=true));s.Note.ForeColor=error||advisory?warning:muted;
         s.Apply.Enabled=s.Next!=null;
         view.Invalidate();
     }

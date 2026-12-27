@@ -9,6 +9,8 @@ class MetalSettings {
     [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public double? LegacyRadius{get;set;}
     public double K{get;set;}=.4;
+    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public PressRule Rule{get;set;}
     // A long extension can move the midpoint of the blank beyond a floor bend.
     [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public double? FloorX{get;set;}
@@ -32,7 +34,7 @@ sealed class MetalModel:RenderMesh {
     public readonly List<FreeEdge> FreeEdges=[];
     public double FloorX,FloorY;
     public record struct Bend(double Offset,double Angle,double Radius,int Index){
-        public double Width(MetalSettings m)=>Math.Abs(Angle)*(Radius+m.K*m.Thickness);
+        public double Width(MetalSettings m)=>BendData.For(m,Angle,Radius).BA;
     }
     public double FlatArea;
     public double Allowance;

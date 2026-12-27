@@ -15,6 +15,7 @@ class Sheet : System.Text.Json.Serialization.IJsonOnDeserialized {
  public List<SketchRelation> Links{get;set;}=[];
  [System.Text.Json.Serialization.JsonExtensionData] public Dictionary<string,JsonElement> extra{get;set;}=[];
  public void OnDeserialized(){
+    metal?.Rule?.Validate();
     // Older files could store a common radius instead of a value on each bend.
     double radius=metal?.LegacyRadius is >0?metal.LegacyRadius.Value:MetalSettings.InitialBendRadius;
     foreach(var item in list??[])
@@ -511,6 +512,7 @@ partial class Contour:Form {
         doc.w=o["w"];doc.h=o["h"];
         if(doc.metal!=null){
             doc.metal.Thickness=o["thickness"];doc.metal.K=o["kFactor"];
+            if(doc.metal.Rule is {} rule)doc.metal.Rule=rule with{Factor=doc.metal.K};
         }
         if(k is "w" or "h")foreach(var (fold,offset) in folds)PlaceFold(fold,AlongX(fold),FoldCoordinate(fold,offset));
         if(IsCornerKey(k))doc.extra[k]=JsonSerializer.SerializeToElement(v);

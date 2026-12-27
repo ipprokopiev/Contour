@@ -39,12 +39,13 @@ partial class Contour{
     }
     Label bendInfo;
     void UpdateBendInfo(){
+        UpdatePressSummary();
         if(bendInfo==null||bendInfo.IsDisposed||doc.metal==null||Selected==null||!FullFold(Selected))return;
-        double ba=Math.Abs(Selected["a"])*Math.PI/180*(Selected["bendRadius"]+doc.metal.K*doc.metal.Thickness);
-        bendInfo.Text=$"Зона на огъване   {Num(ba)} мм";
+        var data=BendData.For(doc.metal,Selected["a"]*Math.PI/180,Selected["bendRadius"]);
+        bendInfo.Text=$"Добавка BA   {Num(data.BA)} мм\nПриспадане BD   {Num(data.BD)} мм\nИзточник   "+(data.Method=="K"?"K-фактор":"Таблица "+data.Method);
     }
     void MetalControls(Item o,bool locked){
-        bendInfo=null;
+        bendInfo=pressSummary=null;
         if(doc.metal==null){
             if(sel<0){
                 var convert=ActionButton("Към ламарина","\uE72A",220,ConvertToMetal,false,false);
@@ -54,6 +55,7 @@ partial class Contour{
             }
             return;
         }
+        PressPanel();
         if(sel<0){
             right.Controls.Add(new Label{Text=inModel?"Посочете свободен ръб и натиснете десния бутон → „Нова сгъвка“. С Ctrl добавете още ръбове.":"Изберете сгъвка, за да зададете вътрешния ѝ радиус. K-факторът влияе на дължината на зоната на огъване.",
                 Width=219,Height=92,ForeColor=muted,Font=Ui(13)});
@@ -73,7 +75,7 @@ partial class Contour{
                 buttons.Controls.Add(b);
             }
             right.Controls.Add(buttons);
-            bendInfo=Caption("",220);right.Controls.Add(bendInfo);UpdateBendInfo();
+            bendInfo=Caption("",220,68);right.Controls.Add(bendInfo);UpdateBendInfo();
         }
     }
 
@@ -122,6 +124,7 @@ partial class Contour{
             throw new Exception("Metal persistence");
         TestBox();
         TestWallUI();
+        TestRulesUI();
     }
 
     void TestReturnBox(){

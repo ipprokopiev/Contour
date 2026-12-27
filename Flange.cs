@@ -27,7 +27,7 @@ partial class Contour {
             double limit=axis?doc.h:doc.w;
             foreach(var o in doc.list.Where(o=>FullFold(o)&&AlongX(o)==axis&&o["a"]!=0)){
                 double pos=o[PositionKey(o)];
-                double half=Math.Abs(o["a"])*Math.PI/360*(o["bendRadius"]+m.K*m.Thickness);
+                double half=BendData.For(m,o["a"]*Math.PI/180,o["bendRadius"]).BA/2;
                 if(sides.Contains(low)&&pos-half<=inside||sides.Contains(low+1)&&limit-pos-half<=inside)
                     throw new InvalidOperationException("Зоната достига съседна сгъвка. Намалете радиуса или изберете „Отвън“.");
             }
