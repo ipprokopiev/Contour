@@ -31,7 +31,9 @@ partial class Contour {
     void ApplyPressRule(PressRule rule){
         if(doc.locked)return;
         rule?.Validate();
-        Push();doc.metal.Rule=rule;
+        Push();
+        if(doc.metal.Rule?.Material!=rule?.Material)doc.metal.Density=null;
+        doc.metal.Rule=rule;
         if(rule!=null)doc.metal.K=rule.Factor;
         Choose(0,sel);
     }

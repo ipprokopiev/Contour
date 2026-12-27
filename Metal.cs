@@ -55,6 +55,7 @@ partial class Contour{
             }
             return;
         }
+        if(sel<0||FullFold(o))right.Controls.Add(ActionButton("Производствена разгъвка","",220,()=>ProductionView(),false,false));
         PressPanel();
         if(sel<0||FullFold(o)){
             var seams=ActionButton("Ъгли и фуги","\uE8B0",220,()=>SeamDialog());
@@ -138,6 +139,7 @@ partial class Contour{
         TestWallUI();
         TestRulesUI();
         TestSeamsUI();
+        TestProductionUI();
     }
 
     void TestReturnBox(){

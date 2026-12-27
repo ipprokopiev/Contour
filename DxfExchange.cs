@@ -6,7 +6,7 @@ using Item=System.Collections.Generic.Dictionary<string,double>;
 partial class Contour {
     static Item CircleAt(double x,double y,double d)=>new(){{"t",1},{"x",x},{"y",y},{"d",d}};
     static Item SegmentAt(double x,double y,double x2,double y2)=>new(){{"t",6},{"x",x},{"y",y},{"x2",x2},{"y2",y2}};
-    void WriteDxf(Stream output,bool blank){
+    void WriteDxf(Stream output,bool blank,FlatJob job=null){
         if(!blank&&!doc.list.Any())throw new InvalidOperationException("Скицата е празна. Изберете експорт с рамка.");
         using var writer=new StreamWriter(output,Encoding.ASCII,4096,true){NewLine="\r\n"};
         void Pair(int code,object value){
@@ -73,7 +73,18 @@ partial class Contour {
             ox=oy=0;scale=8;
             if(doc.metal!=null)BuildMetal();
             var box=FlatBox();
-            if(blank){
+            void Trace(PathD path,string layer){
+                for(int i=1;i<path.Count;i++)Line(path[i-1],path[i],layer);
+            }
+            if(job!=null){
+                foreach(var path in job.Marks)Trace(path,"MARK");
+                foreach(var bend in job.Bends)
+                    foreach(var line in bend.Lines)Trace(line,bend.Up?"BEND_UP":"BEND_DOWN");
+            }
+            if(job?.TrimCut==true){
+                foreach(var path in job.Material)
+                    for(int i=0;i<path.Count;i++)Line(path[i],path[(i+1)%path.Count]);
+            }else if(blank){
                 if(box==null)foreach(var edge in Profiles(frame).Single())Edge(edge);
                 else{
                     var path=box.Boundary(SheetPath());
@@ -82,6 +93,7 @@ partial class Contour {
             }
             for(int i=0;i<doc.list.Count;i++){
                 var o=doc.list[i];int t=TypeOf(o);
+                if(job!=null&&(job.TrimCut||OpenPath(o)))continue;
                 if(o.GetValueOrDefault("guide")==1)continue;
                 if(t==9){foreach(var edge in CurveEdges(o,"curve"))Edge(edge);continue;}
                 if(t==1){Entity("CIRCLE","CUT");Start(o["x"],o["y"]);Pair(40,o["d"]/2);}

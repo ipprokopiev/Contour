@@ -12,6 +12,8 @@ class MetalSettings {
     [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public PressRule Rule{get;set;}
     [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public double? Density{get;set;}
+    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public Seam[] Seams{get;set;}
     public Seam Corner(int index)=>Seams is {Length:4}?Seams[index]:null;
     // A long extension can move the midpoint of the blank beyond a floor bend.

@@ -61,7 +61,7 @@ partial class Contour {
         }finally{if(File.Exists(tmp))File.Delete(tmp);}
     }
 
-    List<string> PressWarnings(Sheet sheet){
+    List<string> PressWarnings(Sheet sheet,Dictionary<int,int> numbers=null){
         var m=sheet.metal;
         if(m?.Rule is not {} rule)return [];
         var original=doc;var camera=(ox,oy,scale);
@@ -84,7 +84,7 @@ partial class Contour {
             void Check(List<MetalModel.Bend> bends,bool y,double limit){
                 double last=0,max=bends.Count>0?bends.Max(t=>t.Offset):0;
                 foreach(var b in bends.OrderBy(b=>b.Offset)){
-                    string name=$"Сгъвка {b.Index}";
+                    string name=$"Сгъвка {numbers?.GetValueOrDefault(b.Index,b.Index)??b.Index}";
                     var data=BendData.For(m,b.Angle,b.Radius);
                     double start=b.Offset-data.BA/2,end=b.Offset+data.BA/2;
                     if(start<last||end>limit)messages.Add($"{name} · зоната се застъпва със съседната или излиза от листа.");

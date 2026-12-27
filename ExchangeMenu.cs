@@ -12,13 +12,14 @@ partial class Contour {
             menu.Items.Add(caption,null,(_,_)=>ExportFile(ext,write));
         }
         if(!inModel||doc.metal!=null){
-            if(doc.metal!=null)Add("DXF  ·  Разгъвка 1:1","dxf",s=>WriteDxf(s,true));
+            if(doc.metal!=null)Add("DXF  ·  Разгъвка 1:1","dxf",s=>WriteDxf(s,true,PrepareJob()));
             else{
                 Add("DXF  ·  Контури 1:1","dxf",s=>WriteDxf(s,false));
                 Add("DXF  ·  Контури с рамка","dxf",s=>WriteDxf(s,true));
             }
         }
         if(doc.metal!=null){
+            menu.Items.Add("Производствена разгъвка…",null,(_,_)=>ProductionView());
             Add("STL  ·  Сгъната ламарина","stl",s=>PartBody.WriteStl(BuildMetal(),s));
             Add("STEP  ·  Фасетъчна ламарина","step",s=>PartBody.WriteFacetedStep(BuildMetal(),s));
         }
@@ -30,11 +31,11 @@ partial class Contour {
         menu.Closed+=(_,_)=>BeginInvoke(menu.Dispose);
         menu.Show(exchangeButton,0,exchangeButton.Height);
     }
-    void ExportFile(string ext,Action<Stream> write){
-        view.Focus();
+    void ExportFile(string ext,Action<Stream> write,Form owner=null,string suffix=""){
+        if(owner==null)view.Focus();
         using var dialog=new SaveFileDialog{Filter=$"{ext.ToUpperInvariant()}|*.{ext}",DefaultExt=ext,
-            FileName=documentName+"."+ext,OverwritePrompt=true};
-        if(dialog.ShowDialog(this)!=DialogResult.OK)return;
+            FileName=documentName+suffix+"."+ext,OverwritePrompt=true};
+        if(dialog.ShowDialog(owner??this)!=DialogResult.OK)return;
         var path=dialog.FileName;
         var temp=path+"."+Guid.NewGuid().ToString("N")+".tmp";
         try{
@@ -46,7 +47,7 @@ partial class Contour {
                 if(output.Length==0)throw new IOException("Празен файл.");
             }
             File.Move(temp,path,true);status.Text="    Експортирано в "+path;
-        }catch(Exception ex){MessageBox.Show(this,ex.Message,"Експорт",MessageBoxButtons.OK,MessageBoxIcon.Warning);}
+        }catch(Exception ex){MessageBox.Show(owner??this,ex.Message,"Експорт",MessageBoxButtons.OK,MessageBoxIcon.Warning);}
         finally{UseWaitCursor=false;try{File.Delete(temp);}catch(IOException){}}
     }
     void ImportFile(string path,string extension){
