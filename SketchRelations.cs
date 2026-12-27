@@ -4,6 +4,7 @@ record SketchRelation(string Kind,int A,int B=-1,int Axis=-1,double Value=0,int 
     public bool Uses(int i)=>i>=0&&(A==i||B==i||Axis==i);
     [System.Text.Json.Serialization.JsonIgnore]
     public string Title=>Kind switch{
+        "pin"=>"Фиксиран размер",
         "equal"=>"Равни размери","parallel"=>"Успоредност","normal"=>"Перпендикулярност",
         "center"=>"Концентричност","touch"=>"Допиране","mirror"=>"Симетрия",
         "horizontal"=>"Хоризонтална","vertical"=>"Вертикална","joint"=>"Съвпадение",
@@ -26,19 +27,13 @@ partial class Contour {
     static P3 VectorOf(Item o)=>Pos(o,true)-Pos(o);
     static P3 Perp(P3 v)=>new(-v.Y,v.X,0);
     static P3 UnitOf(P3 v)=>v.Length()<1e-10?throw new InvalidOperationException("Линия с нулева дължина."):v.Unit();
-    static void SolveLinks(List<Item> items,List<SketchRelation> links,IEnumerable<int> drivers){
+    static void PropagateLinks(List<Item> items,List<SketchRelation> links,IEnumerable<int> drivers){
         if(links==null||links.Count==0)return;
         // Solve outwards from the edited elements. Locked geometry is never moved.
         var fixedIds=drivers.ToHashSet();
         var rank=Enumerable.Repeat(int.MaxValue,items.Count).ToArray();
         foreach(var i in fixedIds)rank[i]=0;
         for(int i=0;i<items.Count;i++)if(Locked(items[i]))rank[i]=-1;
-        foreach(var l in links){
-            if(l==null||l.A<0||l.A>=items.Count||l.B>=items.Count||l.Axis>=items.Count||
-               l.B==l.A||l.B<0&&l.Kind is not ("horizontal" or "vertical")||l.Kind=="mirror"&&l.Axis<0)
-                throw new InvalidOperationException("Липсва елемент на зависимост.");
-            _=l.Title;
-        }
         for(int pass=0;pass<items.Count;pass++){
             bool changed=false;
             foreach(var l in links){
@@ -76,6 +71,9 @@ partial class Contour {
                 var delta=y-x;
                 P3 direction=delta.Length()<1e-9?new(1,0,0):delta.Unit();
                 switch(l.Kind){
+                    case "pin":
+                        if(Math.Abs(dst[pinKeys[l.Ends]]-l.Value)>1e-8)conflict=l;
+                        break;
                     case "horizontal":case "vertical":{
                         bool h=l.Kind=="horizontal";
                         double len=v.Length();
@@ -133,13 +131,18 @@ partial class Contour {
     }
     static List<Item> CopyItems(List<Item> items)=>items.Select(o=>new Item(o)).ToList();
     bool ResolveSketch(List<Item> trial,List<SketchRelation> links,IEnumerable<int> drivers,bool save){
+        var ids=drivers.ToHashSet();
         try{
-            SolveLinks(trial,links,drivers);
+            bool edits=ids.Any(i=>Variables(trial[i]).Any(k=>trial[i][k]!=doc.list[i][k]));
+            SolveLinks(trial,links,ids,edits?(i,k)=>ids.Contains(i)&&trial[i][k]!=doc.list[i][k]:null);
             for(int i=0;i<trial.Count;i++){
                 var item=trial[i];
                 if(TypeOf(item) is 4 or 5&&!Locked(item)&&new[]{"w","h","r","n"}.Any(k=>item.GetValueOrDefault(k)!=doc.list[i].GetValueOrDefault(k)))ResizeCorners(item);
             }
-        }catch(InvalidOperationException ex){status.Text="    "+ex.Message;return false;}
+        }catch(InvalidOperationException ex){
+            ShowConflict(ids,links);status.Text="    "+ex.Message;return false;
+        }
+        conflicts.Clear();
         if(save)Push();
         doc.Links=links;
         for(int i=0;i<trial.Count;i++){

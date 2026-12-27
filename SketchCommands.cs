@@ -118,7 +118,8 @@ partial class Contour {
                 case Extra.Project:
                     if(hotProjection==null)return;
                     bool closed=Length2D(hotProjection[0],hotProjection[^1])<.001;
-                    AddShapes([hotProjection.Count==2?LineItem(hotProjection[0],hotProjection[1]):CurveItem(hotProjection,closed,CurveType.Projection)]);return;
+                    var projected=hotProjection.Count==2?LineItem(hotProjection[0],hotProjection[1]):CurveItem(hotProjection,closed,CurveType.Projection);
+                    projected["projection"]=1;projected["locked"]=1;AddShapes([projected]);return;
                 case Extra.Circular:AddShapes(PatternItems((int)options[0],options[1],0,p));return;
                 case Extra.Spline:
                     if(pins.Count>=3&&Length2D(p,pins[0])<.0001){FinishSpline(true);return;}

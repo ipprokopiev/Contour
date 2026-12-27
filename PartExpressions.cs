@@ -98,7 +98,7 @@ partial class Contour {
         }
         if(s.Links is {Count:>0}){
             var drivers=Enumerable.Range(0,items.Count).Where(i=>items[i].Keys.Any(k=>s.Expressions.ContainsKey(ItemKey(items[i],k))));
-            SolveLinks(items,s.Links,drivers);
+            SolveLinks(items,s.Links,drivers,(i,k)=>s.Expressions.ContainsKey(ItemKey(items[i],k)));
         }
         foreach(var shape in items.Append(frame))
             foreach(var key in shape.Keys.Where(IsCornerKey))

@@ -2,7 +2,8 @@ $ErrorActionPreference="Stop"
 Set-Location $PSScriptRoot
 $height = git rev-list --first-parent --count HEAD
 if ($LASTEXITCODE -ne 0) { throw "Cannot determine version" }
-dotnet publish Contour.csproj -c Release "-p:Version=1.0.$height"
+$version = "1.1.$([int]$height - 45)"
+dotnet publish Contour.csproj -c Release "-p:Version=$version"
 if ($LASTEXITCODE -ne 0) { throw "Compilation failed" }
 Copy-Item bin/Release/net10.0-windows/win-x64/publish/Contour.exe Contour.next.exe
 & .\Contour.next.exe --test-ci | Out-Null

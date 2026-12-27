@@ -36,6 +36,7 @@ partial class Contour {
         catch(InvalidOperationException){}
     }
     void TestLinkUI(){
+        TestConstraintUI();
         doc=new(){list=[CircleAt(40,40,10),CircleAt(80,40,20),CircleAt(120,40,30)]};
         history.Clear();redo.Clear();Open();Fit();SelectItems([0,1,2]);
         if(right.Controls["addRelation"]==null)throw new Exception("Relation menu");

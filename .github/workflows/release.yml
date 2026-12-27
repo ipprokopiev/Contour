@@ -31,8 +31,9 @@ jobs:
         run: |
           $height = git rev-list --first-parent --count HEAD
           if ($LASTEXITCODE -ne 0) { throw "Version failed" }
-          "VERSION=1.0.$height" >> $env:GITHUB_ENV
-          dotnet publish Contour.csproj -c Release "-p:Version=1.0.$height" -o dist
+          $version = "1.1.$([int]$height - 45)"
+          "VERSION=$version" >> $env:GITHUB_ENV
+          dotnet publish Contour.csproj -c Release "-p:Version=$version" -o dist
           if ($LASTEXITCODE -ne 0) { throw "Publish failed" }
           & ./dist/Contour.exe --test-ci | Out-Null
           if ($LASTEXITCODE -ne 0) { throw "Release tests failed" }

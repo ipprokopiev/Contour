@@ -8,8 +8,19 @@ partial class Contour {
             right.Controls.Add(Caption("Активни зависимости   ·   "+rows.Length,218));
             foreach(var l in rows){
                 string text=l.Title+"   "+(l.A+1)+(l.B<0?"":" ↔ "+(l.B+1))+(l.Axis<0?"":" / "+(l.Axis+1));
+                if(l.Kind=="pin")text=pinNames[l.Ends]+"   ·   "+Num(l.Value)+" мм";
                 var row=new Surface{Width=218,Height=36,Margin=new Padding(3,0,3,1)};
-                if(l.Kind is "distance" or "angle"){
+                if(l.Kind=="pin"&&!Locked(doc.list[l.A])){
+                    var edit=ActionButton(text,"\uE70F",177,()=>{
+                        var value=Ask("Фиксиран размер",[pinNames[l.Ends]+" (мм)"],[l.Value],v=>l.Ends<4||v[0]>0);
+                        if(value==null)return;
+                        var next=doc.Links.Select(k=>k==l?k with{Value=value[0]}:k).ToList();
+                        var trial=CopyItems(doc.list);
+                        trial[l.A][pinKeys[l.Ends]]=value[0];
+                        if(ResolveSketch(trial,next,[l.A],true))Choose(0,sel,group);
+                    });
+                    edit.Height=35;row.Controls.Add(edit);
+                }else if(l.Kind is "distance" or "angle"){
                     bool angle=l.Kind=="angle";
                     var edit=ActionButton($"{l.A+1} ↔ {l.B+1}   ·   {Num(l.Value)}"+(angle?"°":" мм"),"\uE70F",177,()=>{
                         var value=Ask(l.Title,[angle?"Насочен ъгъл (°)":"Разстояние (мм)"],[l.Value],

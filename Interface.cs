@@ -121,7 +121,8 @@ partial class Contour {
         inspectButton.Dock=DockStyle.Right;help.SetToolTip(inspectButton,"Измерване   ·   I");
         modelFilter=ActionButton("Всичко ▾","\uE71C",171,FilterMenu);
         modelFilter.Dock=DockStyle.Left;modelFilter.Visible=false;
-        foot.Controls.AddRange([status,modelFilter,position,inspectButton,commands,ZoomButton(-1),zoomValue,ZoomButton(1)]);
+        InitFreedom();
+        foot.Controls.AddRange([status,modelFilter,freedomButton,position,inspectButton,commands,ZoomButton(-1),zoomValue,ZoomButton(1)]);
         editor.Controls.AddRange([view,timeline,left,right,partTools,foot,bar]);Controls.AddRange([editor,home]);LayoutBar();
         BuildTimeline();
         BuildPartTools();
@@ -163,6 +164,7 @@ partial class Contour {
         inspectButton.Chosen=inspection!=null;inspectButton.Invalidate();
         commands.Enabled&=inspection==null;
         if(doc.metal==null&&Part==null)inModel=false;
+        freedomButton.Visible=!inModel;
         RefreshFilter();
         RefreshTimeline();
         PlaceViewBar();

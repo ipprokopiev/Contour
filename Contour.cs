@@ -140,7 +140,8 @@ partial class Contour:Form {
             pendingCorner=null;view.Capture=false;Begin(press.Pixel,0,false);
         }
         if(e.Button==MouseButtons.Left&&dragging){
-            if(drawTool is 2 or 4||Part!=null&&drawTool==6)Motion(e.Location);
+            if(drawTool is 2 or 4 or 6||Part!=null&&drawTool==1)Motion(e.Location);
+            InferNew();
             dragging=false;SetSnap(null);view.Capture=false;PanelFields();view.Invalidate();
         }
     };
@@ -352,6 +353,7 @@ partial class Contour:Form {
     Push();RemoveSketchItem(sel);Choose(0);
  }
  void Choose(int t,int index=-1,List<int> marks=null){
+    conflicts.Clear();constraintStamp=null;
     StopExtra();
     inspection=null;
     if(t>0)lastSketchCommand=t;
@@ -460,7 +462,7 @@ partial class Contour:Form {
     }
     right.Controls.Add(error);
     if(!locked&&TypeOf(o)==9&&CurveOf(o) is (CurveType.Spline or CurveType.Arc))EditCurvePoints(o);
-    LinkPanel(true);LinkPanel(false);
+    PinPanel(sel,o);LinkPanel(true);LinkPanel(false);
     if(Part==null)MetalControls(o,locked);
     if(sel>=0){
         if(locked)right.Controls.Add(ActionButton("Отключи елемента","\uE785",220,()=>ToggleLock(sel)));
@@ -574,6 +576,7 @@ partial class Contour:Form {
  void StopPan(){panning=false;view.Cursor=tool==0?Cursors.Default:Cursors.Cross;}
  void Draw(){
     if(inModel){if(Part!=null)DrawPart();else DrawMetal();return;}
+    UpdateFreedom();
     Camera();
     view.Grid(ox,oy);
     var box=FlatBox();
@@ -584,12 +587,12 @@ partial class Contour:Form {
     sheetHeightLabel=view.LabelAt(Num(doc.h)+" мм",(float)ox-38,(float)(oy+doc.h*scale/2),paper,navy);
     void Plot(Item o,bool active,int owner=-2){
         if(AwaitingAxis&&o==Selected)return;
-        var pts=FullFold(o)?FoldEnds(o,FoldContour(o,box,sheet)):Geometry(o,owner);int t=TypeOf(o);Color c=active?blue:navy;
+        var pts=FullFold(o)?FoldEnds(o,FoldContour(o,box,sheet)):Geometry(o,owner);int t=TypeOf(o);Color c=SketchInk(o,owner,active);
         if(o.GetValueOrDefault("guide")==1){
             for(int j=0;j<pts.Length-(OpenPath(o)?1:0);j++){
                 var a=pts[j];var b=pts[(j+1)%pts.Length];double length=Math.Max(1,Math.Sqrt(Dist2(a,b)));
                 PointF At(double u)=>new((float)(a.X+(b.X-a.X)*u/length),(float)(a.Y+(b.Y-a.Y)*u/length));
-                for(double u=0;u<length;u+=Math.Max(12,length/1000))view.Line(active?blue:muted,At(u),At(Math.Min(u+7,length)));
+                for(double u=0;u<length;u+=Math.Max(12,length/1000))view.Line(c,At(u),At(Math.Min(u+7,length)));
             }
         }else if(t==9)view.PathGL(ClosedCurve(o)?2:3,c,pts,active?3:2);
         else if(t==2){
@@ -605,7 +608,7 @@ partial class Contour:Form {
             var a=pts[0];var b=pts[1];
             double len=Math.Max(1,Math.Sqrt(Dist2(a,b)));
             PointF Along(double n)=>new((float)(a.X+(b.X-a.X)*n/len),(float)(a.Y+(b.Y-a.Y)*n/len));
-            for(double i=0;i<len;i+=Math.Max(14,len/1500))view.Line(active?blue:muted,Along(i),Along(Math.Min(i+8,len)));
+            for(double i=0;i<len;i+=Math.Max(14,len/1500))view.Line(c,Along(i),Along(Math.Min(i+8,len)));
         }else if(t==6)view.Line(c,pts[0],pts[1]);
         else{view.PathGL(9,active?pale:paper,pts);view.PathGL(2,c,pts,active?3:2);}
     }
@@ -698,6 +701,7 @@ partial class Contour:Form {
             PlaceFold(o,AlongX(o),Math.Round(original[PositionKey(o)]+(AlongX(o)?dy:dx),2));
             foldPosition.Text=Num(FoldOffset(o));break;
         case 0:
+            LimitDrag([sel],ref dx,ref dy);
             var trial=doc.Links.Any(l=>l.Uses(sel))?CopyItems(doc.list):null;
             foreach(string k in new[]{"x","y","x2","y2"})if(original.ContainsKey(k))(trial==null?o:trial[sel])[k]=Math.Round(original[k]+(k[0]=='x'?dx:dy),2);
             if(trial!=null)ResolveSketch(trial,doc.Links,[sel],false);

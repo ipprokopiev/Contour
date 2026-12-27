@@ -56,9 +56,11 @@ partial class Contour {
             if(group.Any(OwnerLocked)){status.Text=LockedHint;return;}
             var a=World(drag.Start);var b=World(p);
             var items=group.Select(i=>new Item(doc.list[i])).ToArray();
+            double dx=Math.Round(b.X-a.X,2),dy=Math.Round(b.Y-a.Y,2);
+            LimitDrag(group,ref dx,ref dy);
             try{
                 foreach(var o in items){
-                    ShiftBy(o,true,Math.Round(b.X-a.X,2));ShiftBy(o,false,Math.Round(b.Y-a.Y,2));
+                    ShiftBy(o,true,dx);ShiftBy(o,false,dy);
                 }
             }catch(InvalidOperationException ex){status.Text="    "+ex.Message;return;}
             var trial=CopyItems(doc.list);
