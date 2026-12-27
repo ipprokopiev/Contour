@@ -157,7 +157,7 @@ partial class Contour {
                 for(int i=0;i<doc.list.Count;i++){
                     var o=doc.list[i];if(!FullFold(o)||o["a"]==0)continue;
                     var data=BendData.For(m,o["a"]*Math.PI/180,o["bendRadius"]);
-                    lines.Add($"Сгъвка {i+1}    BA {Num(data.BA)} мм    BD {Num(data.BD)} мм    ·    {data.Method}");
+                    lines.Add($"Сгъвка {i+1}    BA {Num(data.BA)} мм    BD {data.Deduction}    ·    {data.Method}");
                 }
                 results.Lines=lines.ToArray();
             }finally{m.Rule=old;m.K=oldK;}

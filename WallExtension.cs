@@ -10,6 +10,7 @@ partial class Contour {
         public HashSet<int> Sides;
         public Dictionary<int,SoftButton> SideButtons=[];
         public InputFrame Angle,Radius;
+        public bool Hem;
         public int Sign=1;
         public BendPlacement Placement;
         public Sheet Next;
@@ -186,6 +187,7 @@ partial class Contour {
         right.Controls.Add(Title("Удължи страна",220,15));
         right.Controls.Add(Caption(side+" ръб на разгъвката",220));
         right.Controls.Add(ActionButton("Нова сгъвка","\uE710",218,()=>BeginFlange(s.Edge)));
+        right.Controls.Add(ActionButton("Подгъв на 180°","\uE710",218,()=>BeginFlange(s.Edge,true)));
         PartNote("Влачете синия ръб или въведете колко да добавите по посоката на стрелката.",78);
         right.Controls.Add(Caption("Удължение (мм)",218));
         s.Field=new TextBox{Text="0"};
@@ -208,11 +210,13 @@ partial class Contour {
             if(amount>0||s.Sides!=null){
                 (Sheet Sheet,MetalModel Mesh,Vector3 Shift) result;
                 if(s.Sides!=null){
-                    bool angleOk=Parse(s.Angle.Field.Text,out double angle)&&angle>0&&angle<180;
-                    bool radiusOk=Parse(s.Radius.Field.Text,out double radius)&&radius>0;
-                    s.Angle.ShowError(!angleOk);s.Radius.ShowError(!radiusOk);
+                    double angle=180;
+                    bool angleOk=s.Hem||Parse(s.Angle.Field.Text,out angle)&&angle>0&&angle<180;
+                    bool radiusOk=Parse(s.Radius.Field.Text,out double radius)&&(radius>0||s.Hem&&!s.Radius.Enabled&&radius==0);
+                    if(s.Hem)radius/=2;
+                    s.Angle?.ShowError(!angleOk);s.Radius.ShowError(!radiusOk);
                     if(!angleOk)throw new InvalidOperationException("Ъгълът трябва да е между 0° и 180°.");
-                    if(!radiusOk)throw new InvalidOperationException("Вътрешният радиус трябва да е над 0 мм.");
+                    if(!radiusOk)throw new InvalidOperationException(s.Hem?"Въведете отвор над 0 мм.":"Вътрешният радиус трябва да е над 0 мм.");
                     result=AddFlanges(model,s.Sides,amount,angle,radius,s.Sign,s.Placement);
                 }else result=ExtendWall(s.Edge.Side,amount);
                 s.Amount=amount;s.Next=result.Sheet;s.Preview=result.Mesh;

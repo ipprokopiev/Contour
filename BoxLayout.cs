@@ -6,6 +6,7 @@ using Item=System.Collections.Generic.Dictionary<string,double>;
 // partition the original blank, so a hole crossing a bend stays a single cut.
 sealed class BoxLayout {
     readonly PathsD across=[],sides=[];
+    readonly bool relieved;
     readonly Dictionary<int,PathD> zones=[];
     public PathD Zone(int id)=>zones.GetValueOrDefault(id);
     readonly double left,right,top,bottom;
@@ -27,6 +28,10 @@ sealed class BoxLayout {
     }
     // Clip convex pieces separately for OpenGL's convex polygon fill.
     public IEnumerable<PathD> Panels(PathD sheet){
+        if(relieved){
+            foreach(var strip in PartBody.Strips(new PathsD{Boundary(sheet)}))yield return strip;
+            yield break;
+        }
         foreach(var panel in across.Concat(sides))
             foreach(var p in Clipper.Intersect(new PathsD{sheet},new PathsD{panel},FillRule.NonZero,4))
                 yield return p;
@@ -38,6 +43,7 @@ sealed class BoxLayout {
             double end=0;
             foreach(var b in bends){
                 double half=b.Width(m)/2;
+                if(half<=0)throw new InvalidOperationException("Подгъвът изисква положителна добавка BA.");
                 if(b.Offset<=half||length-b.Offset<=half)
                     throw new InvalidOperationException($"Преместете сгъвка {b.Index} навътре, за да остане място за стената.");
                 if(b.Offset-half<end)
@@ -86,15 +92,19 @@ sealed class BoxLayout {
             double a=alongX?left:top,z=alongX?right:bottom;
             double outer=high?(alongX?doc.h:doc.w):0;
             double width=f.Width(m),lip=root+(high?width:-width);
-            (double Ramp,double Reach,double Return) Relief(Bend[] neighbor,double room){
+            (double Ramp,double Reach,double Return) Relief(Bend[] neighbor,double room,bool farEnd){
                 if(Root(neighbor) is not {} n||Math.Abs(Math.Abs(f.Angle)-Math.PI/2)>1e-6||
                    Math.Abs(n.Angle-f.Angle)>1e-6)return (0,0,0);
-                double gap=Math.Min(.2,m.Thickness*.1);
-                double inner=Math.Max(0,n.Radius-gap);
+                bool highY=alongX?high:farEnd,highX=alongX?farEnd:high;
+                var seam=m.Corner((highY?2:0)+(highX?1:0));
+                double gap=seam?.Gap??Math.Min(.2,m.Thickness*.1);
+                double inner=seam==null?Math.Max(0,n.Radius-gap):n.Radius-gap;
                 // A plain wall caps the ends of the wall carrying a return.
                 bool plain=chain.Length==1,adjacentPlain=neighbor.Length==1;
-                bool cover=plain==adjacentPlain?alongX:plain;
-                double reach=Math.Min(room,cover?n.Radius+m.Thickness:inner);
+                bool cover=seam?.Joint switch{"X"=>alongX,"Y"=>!alongX,_=>plain==adjacentPlain?alongX:plain};
+                double reach=seam?.Joint=="Weld"?n.Radius-gap/Math.Sqrt(2):cover?n.Radius+m.Thickness:inner;
+                if(seam!=null&&reach>room+.0001)throw new InvalidOperationException("Няма достатъчно материал за покриване на стената.");
+                reach=Math.Min(room,reach);
                 double rim=reach;
                 if(!cover&&chain.Length>1&&neighbor.Length>1&&
                    Math.Abs(neighbor[1].Angle-n.Angle)<1e-6&&Math.Abs(chain[1].Angle-f.Angle)<1e-6){
@@ -105,10 +115,14 @@ sealed class BoxLayout {
                     double tail=(turn.Offset<n.Offset?turn.Offset:length-turn.Offset)-turn.Width(m)/2;
                     rim=Math.Min(reach,n.Radius-turn.Radius-tail-gap);
                 }
-                return (Math.Min(room,Math.Min(width*.75,inner)),reach,rim);
+                if(chain.Length>1&&chain[1].Hem&&Math.Sign(chain[1].Angle)==Math.Sign(f.Angle))
+                    rim=Math.Min(rim,n.Radius-gap);
+                return (Math.Min(room,Math.Min(width*.75,Math.Min(inner,reach))),reach,rim);
             }
-            var low=Relief(alongX?west:upper,a);
-            var far=Relief(alongX?east:lower,(alongX?doc.w:doc.h)-z);
+            var low=Relief(alongX?west:upper,a,false);
+            var far=Relief(alongX?east:lower,(alongX?doc.w:doc.h)-z,true);
+            if(z+far.Reach-a+low.Reach<.001||z+far.Ramp-a+low.Ramp<.001)
+                throw new InvalidOperationException("Фугата е твърде голяма за стената.");
             PointD P(double u,double v)=>alongX?new(v,u):new(u,v);
             Panel(set,P(root,a),P(root,z),P(lip,z+far.Ramp),P(lip,a-low.Ramp));
             zones[f.Index]=set[^1];
@@ -118,7 +132,13 @@ sealed class BoxLayout {
                 Panel(set,P(start,min),P(start,max),P(stop,max),P(stop,min));
             }
             double endWall=chain.Length==1?outer:chain[1].Offset-sign*chain[1].Width(m)/2;
-            Strip(lip,endWall,a-low.Reach,z+far.Reach);
+            bool Paired(Bend[] neighbor)=>f.Hem&&neighbor.Length>0&&neighbor[0].Angle==f.Angle;
+            bool cutLow=Paired(alongX?west:upper),cutFar=Paired(alongX?east:lower);
+            if(cutLow||cutFar){
+                double tail=Math.Abs(endWall-lip),u=a+(cutLow?tail:0),v=z-(cutFar?tail:0);
+                if(v-u<.001)throw new InvalidOperationException("Съседните подгъви са твърде дълги.");
+                Panel(set,P(lip,a),P(lip,z),P(endWall,v),P(endWall,u));
+            }else Strip(lip,endWall,a-low.Reach,z+far.Reach);
             if(chain.Length==1)return;
             double min=a-low.Return,max=z+far.Return;
             if(max-min<.001)throw new InvalidOperationException("Няма място за борда. Намалете ширината на съседните бордове.");
@@ -131,6 +151,28 @@ sealed class BoxLayout {
         }
         Flange(upper,true,false);Flange(lower,true,true);
         Flange(west,false,false);Flange(east,false,true);
+        PathsD cuts=[];
+        for(int i=0;i<4;i++){
+            bool highX=i%2==1,highY=i>=2;
+            if(m.Corner(i) is not {} seam||!walls[highX?3:2]||!walls[highY?1:0])continue;
+            seam.Validate();
+            if(seam.Shape=="Auto")continue;
+            if(seam.Size*2>=right-left||(seam.SizeY??seam.Size)*2>=bottom-top)
+                throw new InvalidOperationException("Освобождаването е твърде голямо за дъното.");
+            cuts.Add(seam.Cut(highX?right:left,highY?bottom:top));
+        }
+        if(cuts.Count>0){
+            relieved=true;
+            PathsD Trim(PathsD paths)=>Clipper.Difference(paths,cuts,FillRule.NonZero,4);
+            across=Trim(across);sides=Trim(sides);
+            foreach(var id in zones.Keys.ToArray()){
+                var trimmed=Trim(new PathsD{zones[id]});
+                if(trimmed.Count!=1)throw new InvalidOperationException("Освобождаването прекъсва сгъвката.");
+                zones[id]=trimmed[0];
+            }
+            if(Clipper.Union(across,sides,FillRule.NonZero,4).Count!=1)
+                throw new InvalidOperationException("Намалете размера на освобождаването.");
+        }
     }
 }
 
@@ -142,7 +184,7 @@ partial class Contour {
             if(TypeOf(o)!=2||o["a"]==0||AwaitingAxis&&o==Selected)continue;
             if(!FullFold(o))throw new InvalidOperationException($"Сгъвка {i+1} е свободна линия. Заменете я със сгъвка по X или Y.");
             var b=new Bend(o[PositionKey(o)],BendSign(o)*o["a"]*Math.PI/180,o["bendRadius"],i+1);
-            if(!(Math.Abs(b.Angle)<Math.PI&&b.Radius>0))
+            if(!b.Valid)
                 throw new InvalidOperationException($"Сгъвка {b.Index} изисква радиус над 0 и ъгъл под 180°.");
             (AlongX(o)?across:sides).Add(b);
         }

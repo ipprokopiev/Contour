@@ -16,6 +16,10 @@ class Sheet : System.Text.Json.Serialization.IJsonOnDeserialized {
  [System.Text.Json.Serialization.JsonExtensionData] public Dictionary<string,JsonElement> extra{get;set;}=[];
  public void OnDeserialized(){
     metal?.Rule?.Validate();
+    if(metal?.Seams is {} seams){
+        if(seams.Length!=4)throw new JsonException();
+        foreach(var seam in seams)seam?.Validate();
+    }
     // Older files could store a common radius instead of a value on each bend.
     double radius=metal?.LegacyRadius is >0?metal.LegacyRadius.Value:MetalSettings.InitialBendRadius;
     foreach(var item in list??[])
@@ -421,6 +425,7 @@ partial class Contour:Form {
     var error=new Label{Width=220,Height=38,Visible=false,Font=Ui(13),ForeColor=warning};
     foreach(var key in o.Keys.Where(k=>labels.ContainsKey(k)||IsCornerKey(k))){
         if(FullFold(o)&&key!="a"&&key!="bendRadius"&&key!=PositionKey(o))continue;
+        if(doc.metal!=null&&FullFold(o)&&o["a"]==180&&key is "a" or "bendRadius")continue;
         var row=new Surface{Width=220,Height=35};
         var label=Title(FieldName(o,key),116,IsCornerKey(key)||key=="bendRadius"?9:10);label.Height=34;
         if(key=="x")label.ForeColor=Color.FromArgb(172,67,16);

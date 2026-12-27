@@ -16,7 +16,8 @@ record PressRule(string Material,string Machine,double Factor,double MinRadius,d
         HashSet<(double,double,double)> keys=[];
         for(int i=0;i<Rows.Length;i++){
             var row=Rows[i];
-            if(row==null||!(row.Thickness>0&&row.Angle>0&&row.Angle<180&&row.InnerRadius>0)||
+            if(row==null||!(row.Thickness>0&&row.Angle>0&&
+                (row.Angle<180&&row.InnerRadius>0||row.Angle==180&&row.InnerRadius>=0&&row.Method=="BA"))||
                 row.Method is not ("BA" or "BD")||!(row.Allowance()>0&&row.Allowance()<=1e8))
                 throw new InvalidOperationException($"Ред {i+1} изисква валиден ъгъл, дебелина, радиус и положителна добавка.");
             if(!keys.Add(PressRow.Key(row.Thickness,row.Angle,row.InnerRadius)))
@@ -25,13 +26,14 @@ record PressRule(string Material,string Machine,double Factor,double MinRadius,d
     }
 }
 readonly record struct BendData(double BA,double BD,string Method){
+    public string Deduction=>double.IsNaN(BD)?"—":BD.ToString("0.##",System.Globalization.CultureInfo.InvariantCulture).Replace('.',',')+" мм";
     // Dimensions for deduction are taken to the virtual outside intersection.
     public static double Setbacks(double radians,double r,double t)=>2*(r+t)*Math.Tan(radians/2);
     public static BendData For(MetalSettings m,double radians,double r){
         double a=Math.Abs(radians);
         var row=m.Rule?.Rows?.FirstOrDefault(x=>x!=null&&x.Matches(m.Thickness,a*180/Math.PI,r));
         double ba=row?.Allowance()??a*(r+m.K*m.Thickness);
-        return new(ba,Setbacks(a,r,m.Thickness)-ba,row?.Method??"K");
+        return new(ba,a==Math.PI?double.NaN:Setbacks(a,r,m.Thickness)-ba,row?.Method??"K");
     }
 }
 

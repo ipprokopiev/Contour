@@ -92,6 +92,7 @@ partial class Contour {
         }else if(Part==null){
             if(RimAt(pt) is {} edge){
                 Add("Нова сгъвка",()=>BeginFlange(edge),!doc.locked);
+                Add("Подгъв на 180°",()=>BeginFlange(edge,true),!doc.locked);
                 if(CanExtend(edge))Add("Удължи страна",()=>BeginWallExtension(edge),!doc.locked);
             }
             Add("Разгъвка",()=>SwitchMetalView(false));

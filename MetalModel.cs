@@ -11,6 +11,9 @@ class MetalSettings {
     public double K{get;set;}=.4;
     [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public PressRule Rule{get;set;}
+    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public Seam[] Seams{get;set;}
+    public Seam Corner(int index)=>Seams is {Length:4}?Seams[index]:null;
     // A long extension can move the midpoint of the blank beyond a floor bend.
     [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public double? FloorX{get;set;}
@@ -34,6 +37,8 @@ sealed class MetalModel:RenderMesh {
     public readonly List<FreeEdge> FreeEdges=[];
     public double FloorX,FloorY;
     public record struct Bend(double Offset,double Angle,double Radius,int Index){
+        public bool Hem=>Math.Abs(Angle)==Math.PI;
+        public bool Valid=>Hem?Radius>=0:Math.Abs(Angle)<Math.PI&&Radius>0;
         public double Width(MetalSettings m)=>BendData.For(m,Angle,Radius).BA;
     }
     public double FlatArea;
@@ -58,10 +63,11 @@ sealed class MetalModel:RenderMesh {
         double end=0,baseAngle=0,widest=-1,heading=0,anchor=0;
         List<(double Start,double End,Bend Bend)> arcs=[];
         foreach(var b in bends){
-            if(!(Math.Abs(b.Angle)<Math.PI&&b.Radius>0))
+            if(!b.Valid)
                 throw new InvalidOperationException($"Сгъвка {b.Index} изисква радиус над 0 и ъгъл под 180°.");
             if(b.Angle==0)continue;
             double width=b.Width(metal);
+            if(width<=0)throw new InvalidOperationException("Подгъвът изисква положителна добавка BA.");
             double start=b.Offset-width/2,stop=b.Offset+width/2;
             if(start<0||stop>length)throw new InvalidOperationException($"Сгъвка {b.Index} е твърде близо до ръба. Преместете я навътре.");
             if(start<end)throw new InvalidOperationException($"Зоната на сгъвка {b.Index} се застъпва със съседната.");
@@ -80,6 +86,20 @@ sealed class MetalModel:RenderMesh {
         }
         FloorX=box?.BaseX??(alongX?span/2:anchor);
         FloorY=box?.BaseY??(alongX?anchor:span/2);
+        for(int i=0;i<arcs.Count;i++){
+            var arc=arcs[i];
+            if(!arc.Bend.Hem)continue;
+            bool low=arc.End<anchor;
+            if(low?i!=0:i!=arcs.Count-1)
+                throw new InvalidOperationException("Подгъвът трябва да е последната сгъвка към свободния ръб.");
+            double tail=low?arc.Start:length-arc.End;
+            double available=low?(i+1<arcs.Count?arcs[i+1].Start:length)-arc.End:
+                arc.Start-(i>0?arcs[i-1].End:0);
+            if(low&&arcs.Count==2&&arcs[1].Bend.Hem&&arc.Bend.Angle==arcs[1].Bend.Angle)
+                available-=length-arcs[1].End;
+            if(tail<.001||tail>available+.00001)
+                throw new InvalidOperationException("Подгъвът излиза извън правата част. Променете дължината му.");
+        }
         double x=0,z=0;
         heading=-baseAngle;end=0;
         void Add(double stop,double turn,double radius,int id=0){
@@ -215,7 +235,7 @@ partial class Contour {
         try{
             ox=oy=0;scale=8;
             PathD PathOf(Item o)=>new(Geometry(o).Select(p=>new PointD(p.X/scale,p.Y/scale)));
-            sheet.Add(PathOf(doc.Fields()));
+            sheet.Add(SheetPath());
             foreach(var o in doc.list)if(o.GetValueOrDefault("guide")!=1&&!OpenPath(o))holes.Add(PathOf(o));
         }finally{(ox,oy,scale)=camera;}
         var contours=Clipper.Difference(sheet,holes,FillRule.NonZero,4);

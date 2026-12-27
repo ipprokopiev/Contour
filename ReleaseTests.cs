@@ -37,6 +37,7 @@ partial class Contour {
         app.TestReturnBox();
         app.TestWallGrowth();
         app.TestRules();
+        app.TestSeams();
         app.TestPartGeometry();
         app.TestBodies();
         app.TestLinks();

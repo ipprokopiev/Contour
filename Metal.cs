@@ -42,7 +42,7 @@ partial class Contour{
         UpdatePressSummary();
         if(bendInfo==null||bendInfo.IsDisposed||doc.metal==null||Selected==null||!FullFold(Selected))return;
         var data=BendData.For(doc.metal,Selected["a"]*Math.PI/180,Selected["bendRadius"]);
-        bendInfo.Text=$"Добавка BA   {Num(data.BA)} мм\nПриспадане BD   {Num(data.BD)} мм\nИзточник   "+(data.Method=="K"?"K-фактор":"Таблица "+data.Method);
+        bendInfo.Text=$"Добавка BA   {Num(data.BA)} мм\nПриспадане BD   {data.Deduction}\nИзточник   "+(data.Method=="K"?"K-фактор":"Таблица "+data.Method);
     }
     void MetalControls(Item o,bool locked){
         bendInfo=pressSummary=null;
@@ -56,6 +56,10 @@ partial class Contour{
             return;
         }
         PressPanel();
+        if(sel<0||FullFold(o)){
+            var seams=ActionButton("Ъгли и фуги","\uE8B0",220,()=>SeamDialog());
+            seams.Enabled=!doc.locked;right.Controls.Add(seams);
+        }
         if(sel<0){
             right.Controls.Add(new Label{Text=inModel?"Посочете свободен ръб и натиснете десния бутон → „Нова сгъвка“. С Ctrl добавете още ръбове.":"Изберете сгъвка, за да зададете вътрешния ѝ радиус. K-факторът влияе на дължината на зоната на огъване.",
                 Width=219,Height=92,ForeColor=muted,Font=Ui(13)});
@@ -63,6 +67,14 @@ partial class Contour{
             string note=FlatBox()!=null?"Ъглите се изрязват автоматично при пресичане на сгъвките.":"Затворените фигури са изрези. Правите линии са помощни.";
             right.Controls.Add(new Label{Text=note,Width=220,Height=45,Font=Ui(13),ForeColor=muted});
         }else if(FullFold(o)){
+            if(o["a"]==180){
+                var hem=ActionButton(o["bendRadius"]==0?"Затворен подгъв":$"Отвор   {Num(2*o["bendRadius"])} мм","\uE70F",220,()=>{
+                    var values=Ask("Подгъв на 180°",["Отвор (мм)"],[o["bendRadius"]*2],a=>a[0]>=0,"Въведете 0 за затворен подгъв. Разгъвката остава със същия размер.");
+                    if(values==null)return;
+                    Push();o["bendRadius"]=values[0]/2;Choose(0,sel);
+                });
+                hem.Enabled=!locked;right.Controls.Add(hem);
+            }
             right.Controls.Add(Caption("Посока на огъване",215));
             var buttons=new Surface{Width=220,Height=40};
             for(int j=0;j<2;j++){
@@ -125,6 +137,7 @@ partial class Contour{
         TestBox();
         TestWallUI();
         TestRulesUI();
+        TestSeamsUI();
     }
 
     void TestReturnBox(){

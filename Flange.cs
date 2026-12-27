@@ -11,12 +11,13 @@ partial class Contour {
         if(doc.locked)throw new InvalidOperationException("Първо отключете листа.");
         if(!double.IsFinite(length)||length<.001||length>1e8)
             throw new InvalidOperationException("Задайте дължина поне 0,001 мм.");
-        if(!(angle>0&&angle<180))throw new InvalidOperationException("Ъгълът трябва да е между 0° и 180°.");
-        if(!(radius>0&&radius<=1e8))throw new InvalidOperationException("Вътрешният радиус трябва да е над 0 мм.");
+        if(!(angle>0&&angle<=180))throw new InvalidOperationException("Ъгълът трябва да е между 0° и 180°.");
+        if(!(radius>=0&&radius<=1e8)||angle<180&&radius==0)throw new InvalidOperationException("Вътрешният радиус трябва да е над 0 мм.");
         if(sides.Count==0||sides.Any(i=>!source.FreeEdges.Any(e=>e.Side==i)))
             throw new InvalidOperationException("Изберете свободен ръб.");
         var m=doc.metal;
         double width=new MetalModel.Bend(0,angle*Math.PI/180,radius,0).Width(m);
+        if(width<=0)throw new InvalidOperationException("Задайте K над 0 или измерена добавка BA за подгъва.");
         double inside=placement switch{BendPlacement.Inside=>width,BendPlacement.Centered=>width/2,_=>0};
         double growth=length+(width-inside);
         double Grow(int side)=>sides.Contains(side)?growth:0;
@@ -77,8 +78,8 @@ partial class Contour {
         }finally{doc=original;}
     }
 
-    void BeginFlange(FreeEdge edge){
-        extension=new(edge){Sides=[edge.Side]};
+    void BeginFlange(FreeEdge edge,bool hem=false){
+        extension=new(edge){Sides=[edge.Side],Hem=hem};
         Choose(0);
         status.Text="    Влачете стрелката   ·   Ctrl + щракване за още ръбове   ·   Enter за прилагане   ·   Esc за отказ";
     }
@@ -93,7 +94,7 @@ partial class Contour {
         PreviewExtension();
     }
     void FlangeInspector(WallEdit s){
-        right.Controls.Add(Title("Нова сгъвка",220,15));
+        right.Controls.Add(Title(s.Hem?"Подгъв на 180°":"Нова сгъвка",220,15));
         right.Controls.Add(Caption("Ръбове на разгъвката",218));
         var panel=new Surface{Width=220,Height=78};
         foreach(var (id,name) in new[]{(1,"Горе"),(2,"Долу"),(3,"Ляво"),(4,"Дясно")}){
@@ -109,8 +110,20 @@ partial class Contour {
             frame.Field.TextChanged+=(_,_)=>PreviewExtension();
             right.Controls.Add(frame);return frame;
         }
-        s.Frame=Field("Права дължина (мм)",30);s.Field=s.Frame.Field;
-        s.Angle=Field("Ъгъл (°)",90);s.Radius=Field("Вътрешен радиус (мм)",MetalSettings.InitialBendRadius);
+        s.Frame=Field("Права дължина (мм)",s.Hem?12:30);s.Field=s.Frame.Field;
+        if(s.Hem){
+            var kind=new ComboBox{Width=215,DropDownStyle=ComboBoxStyle.DropDownList,Font=Ui(14),AccessibleName="Вид подгъв"};
+            kind.Items.AddRange(["Затворен","Отворен"]);kind.SelectedIndex=0;
+            right.Controls.Add(kind);
+            s.Radius=Field("Отвор между слоевете (мм)",0);s.Radius.Enabled=false;
+            kind.SelectedIndexChanged+=(_,_)=>{
+                s.Radius.Enabled=kind.SelectedIndex==1;
+                s.Radius.Field.Text=s.Radius.Enabled?Num(Math.Max(.01,doc.metal.Thickness)):"0";
+                PreviewExtension();
+            };
+        }else{
+            s.Angle=Field("Ъгъл (°)",90);s.Radius=Field("Вътрешен радиус (мм)",MetalSettings.InitialBendRadius);
+        }
         var row=new Surface{Width=220,Height=40};
         void Direction(int sign){
             s.Sign=sign;
