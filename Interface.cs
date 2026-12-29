@@ -73,6 +73,7 @@ partial class Contour {
         if(started)resume.Focus();else cards[0].Focus();
     }
     void BuildEditor(){
+        view.Appearance=StyleFor;
         var bar=Header();
         var modes=modesButton=ActionButton("Режими","\uE80F",110,ShowHome);
         modes.Location=new Point(169,11);

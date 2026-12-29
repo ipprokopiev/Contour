@@ -3,6 +3,7 @@ using System.Text.Json;
 partial class Contour {
     void TestAssembly(bool ui){
         TestManipulator(ui);
+        TestStudio(ui);
         TestExplosion(ui);
         var source=new Sheet{part=new(){Steps=[new(SketchPlane.Principal(0,80,40),80,40,[],10,false,new()){Id=1}]}};
         Component plate=new("Планка",source,Fixed:true);

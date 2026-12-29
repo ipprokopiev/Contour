@@ -8,6 +8,7 @@ partial class Contour {
             if(dialog.ShowDialog(this)==DialogResult.OK)OpenSketch(dialog.FileName);
         });
         menu.Items.Add(new ToolStripSeparator());
+        if(CanStudio)menu.Items.Add("Визуализация и външен вид…",null,(_,_)=>StudioDialog());
         if(doc.metal!=null||Parts!=null)menu.Items.Add("Разкрой на листове…",null,(_,_)=>NestDialog());
         void Add(string caption,string ext,Action<Stream> write){
             menu.Items.Add(caption,null,(_,_)=>ExportFile(ext,write));

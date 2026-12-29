@@ -67,6 +67,7 @@ partial class Contour {
         if(draftButton.Visible&&draftButton.Enabled)available["Чертеж"]=draftButton.PerformClick;
         if(pdfButton.Visible&&pdfButton.Enabled)available["Габаритен PDF"]=pdfButton.PerformClick;
         if(exchangeButton.Enabled)available["Обмен"]=exchangeButton.PerformClick;
+        if(CanStudio)available["Визуализация и външен вид"]=()=>StudioDialog();
         if(formsTool.Visible&&formsTool.Enabled&&Parts==null&&Part!=null&&inModel){
             using var menu=FeatureOptions();
             foreach(var item in FeatureItems(menu.Items)){

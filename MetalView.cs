@@ -3,6 +3,7 @@ using System.Runtime.InteropServices;
 using System.Text.Json;
 
 partial class GLView {
+    public Func<int,FinishStyle> Appearance;
     [DllImport(GL)] static extern void glVertex3f(float x,float y,float z);
     [DllImport(GL)] static extern void glDisable(int capability);
     [DllImport(GL)] static extern void glPolygonOffset(float factor,float units);
@@ -42,6 +43,11 @@ partial class GLView {
             else if(highlightBody!=null?f.BodyKey==highlightBody:affected?.Contains(f.BodyKey)==true)glColor3ub(44,(byte)(118+diffuse*55),245);
             else if(selected>0&&f.BendId==selected)glColor3ub((byte)(value/4),(byte)(value-26),(byte)(value/2+142));
             else if(hover>0&&f.BendId==hover)glColor3ub(101,188,253);
+            else if(Appearance?.Invoke(f.BendId) is {Kind:>0} style){
+                var tint=style.Tint*(.55f+diffuse*.56f)+new Vector3(spec*(style.Kind==2?.45f:.12f));
+                tint=Vector3.Clamp(tint,Vector3.Zero,Vector3.One)*255;
+                glColor3ub((byte)tint.X,(byte)tint.Y,(byte)tint.Z);
+            }
             else if(model is PartBody||slice?.PartShading==true){
                 int shade=(int)(146+73*diffuse+23*spec+10*n.Z);
                 glColor3ub((byte)(shade-9),(byte)(shade-2),(byte)Math.Min(255,shade+7));

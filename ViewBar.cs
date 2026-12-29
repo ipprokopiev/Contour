@@ -1,7 +1,7 @@
 using System.Numerics;
 
 partial class Contour {
-    readonly Panel viewBar=new(){BackColor=Color.White,Height=48,Width=306};
+    readonly Panel viewBar=new(){BackColor=Color.White,Height=48,Width=346};
     SoftButton orbitButton,panButton,navMode;
     bool showModelGrid=true;
     Point? navLast;
@@ -33,6 +33,7 @@ partial class Contour {
             grid.Chosen=showModelGrid=!showModelGrid;grid.Invalidate();view.Invalidate();
         },14);
         grid.Chosen=true;
+        Add("\uE790","Визуализация и външен вид",()=>StudioDialog());
         viewBar.Paint+=(_,e)=>e.Graphics.DrawRectangle(Pens.LightSteelBlue,0,0,viewBar.Width-1,viewBar.Height-1);
         view.Controls.Add(viewBar);
         view.Resize+=(_,_)=>PlaceViewBar();

@@ -4,6 +4,10 @@ using Item=System.Collections.Generic.Dictionary<string,double>;
 
 class Sheet : System.Text.Json.Serialization.IJsonOnDeserialized {
  [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+ public FinishStyle Appearance{get;set;}
+ [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+ public StudioView Studio{get;set;}
+ [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
  public DrawingBook Drawing{get;set;}
  [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
  public PartState part{get;set;}

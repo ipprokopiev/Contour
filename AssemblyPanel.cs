@@ -136,7 +136,7 @@ partial class Contour {
             Button(c.Hidden?"Покажи":"Скрий",()=>Change(c with{Hidden=!c.Hidden}));
             Button("Дублирай",()=>{
                 double w=Dimensions(ComponentMesh(c.Source),Orientation(r)).X;
-                var copy=new Component(c.Name+" · копие",c.Source,new(body.Center.X+body.Extent.X*.5+10+w*.5,p.Y,p.Z),r){Specification=c.Specification};
+                var copy=new Component(c.Name+" · копие",c.Source,new(body.Center.X+body.Extent.X*.5+10+w*.5,p.Y,p.Z),r){Specification=c.Specification,Appearance=c.Appearance};
                 CommitAssembly([..Parts,copy],Parts.Count+1,true);
             });
             Button("Премахни",()=>{
