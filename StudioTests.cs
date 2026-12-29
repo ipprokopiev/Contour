@@ -29,6 +29,15 @@ partial class Contour {
                 return;
             }
             history.Clear();redo.Clear();Open();Fit();view.Refresh();
+            FemDialog(dlg=>{
+                if(!dlg.Controls.OfType<Panel>().SelectMany(p=>p.Controls.OfType<Label>()).Any(l=>l.Text.StartsWith("Макс.")))throw new Exception("FEM dialog");
+                var output=Environment.GetEnvironmentVariable("CONTOUR_FEM_TEST");
+                if(output!=null){
+                    using var bmp=new Bitmap(dlg.Width,dlg.Height);
+                    dlg.DrawToBitmap(bmp,new Rectangle(Point.Empty,dlg.Size));bmp.Save(output,ImageFormat.Png);
+                }
+                return Task.CompletedTask;
+            });
             StudioDialog(dlg=>{
                 var choices=dlg.Controls.OfType<Panel>().SelectMany(p=>p.Controls.OfType<ComboBox>()).ToArray();
                 choices.Single(c=>c.AccessibleName=="Повърхност").SelectedIndex=4;

@@ -46,6 +46,7 @@ partial class Contour {
         app.TestConstraints();
         app.TestExchange();
         app.TestAssembly(false);
+        app.TestFem();
         app.TestSavedSketchGeometry();
         app.TestDrawingPdf();
         app.TestInspection(false);
