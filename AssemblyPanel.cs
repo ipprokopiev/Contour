@@ -68,6 +68,7 @@ partial class Contour {
         }
         Button("Стандартни детайли…",()=>HardwareDialog(null));
         if(Parts.Count>0)Button("Спецификация (BOM)",()=>BomDialog());
+        if(Parts.Count>1)Button("Разглобен изглед",()=>ExplosionDialog());
         if(Parts.Count>1)Button("Провери за сблъсъци",CheckAssembly,global:true);
         if(Parts.Count==0){
             PartNote("Изберете един или няколко 3D детайла или листа от ламарина. Първият детайл се фиксира в началото на координатната система.",148);

@@ -42,7 +42,7 @@ sealed class DrawingProjection {
                 Trim(Cross(A-C,p-C),Cross(A-C,q-C),ref lo,ref hi);
         }
     }
-    DrawingProjection(RenderMesh mesh,P3 right,P3 down){
+    public DrawingProjection(RenderMesh mesh,P3 right,P3 down){
         var toward=right.Cross(down).Unit();
         P3 Project(Vector3 point){
             var v=new P3(point.X-mesh.Center.X,point.Y-mesh.Center.Y,point.Z-mesh.Center.Z);

@@ -7,6 +7,8 @@ record Component(string Name,Sheet Source,P3 Center=default,P3 Rotation=default,
     public Joint Joint{get;init;}
     [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public BomData Specification{get;init;}
+    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public P3? ExplodedOffset{get;init;}
 }
 
 partial class Contour {
@@ -67,6 +69,8 @@ partial class Contour {
         Vector3 lo=new(float.PositiveInfinity),hi=new(float.NegativeInfinity);
         for(int i=0;i<items.Count;i++){
             var c=Follow(items,i,items[i]);
+            if(c.ExplodedOffset is {} deltaView&&!(deltaView.Length()<=1e9))
+                throw new InvalidDataException("Невалидно отместване в разглобения изглед.");
             if(c.Specification is {} spec&&(spec.Material==null||spec.Density is <=0 or >1e8||
                 spec.Weight is <=0 or >1e8||spec.Price is <0 or >1e12m))
                 throw new InvalidDataException("Невалидни данни в спецификацията.");

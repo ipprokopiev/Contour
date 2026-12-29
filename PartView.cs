@@ -164,6 +164,9 @@ partial class Contour {
         camera??=mesh;
         var (r,d,depth,scale3)=view.Basis(camera,yaw,elevation,modelZoom);
         var origin=camera.Center+(r*(pixel.X-view.Width*.5f-modelPan.X)+d*(pixel.Y-view.Height*.5f-modelPan.Y))/scale3;
+        return RayHit(mesh,origin,depth);
+    }
+    InspectionHit RayHit(RenderMesh mesh,Vector3 origin,Vector3 depth){
         // The nearest triangle wins, including curved surfaces which occlude
         // a planar face but cannot themselves be selected as a sketch plane.
         int best=-1;float front=float.NegativeInfinity;

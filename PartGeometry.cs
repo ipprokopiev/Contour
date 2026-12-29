@@ -69,6 +69,8 @@ record PartStep(SketchPlane Plane,double Width,double Height,List<Item> Items,do
 }
 class PartState {
     [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)]
+    public ExplosionOptions Explosion{get;set;}
+    [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)]
     public string BomCurrency{get;set;}
     [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)]
     public Dictionary<string,string> BrowserNames{get;set;}
