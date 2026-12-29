@@ -5,6 +5,8 @@ record Component(string Name,Sheet Source,P3 Center=default,P3 Rotation=default,
     bool Fixed=false,bool Hidden=false,int Parent=0,int Direction=0,double Gap=0){
     [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public Joint Joint{get;init;}
+    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public BomData Specification{get;init;}
 }
 
 partial class Contour {
@@ -55,6 +57,8 @@ partial class Contour {
         return t.At(c,value,drive.Output);
     }
     PartBody Assemble(PartState state,bool includeHidden=false){
+        if(state.BomCurrency is not (null or "EUR" or "BGN" or "USD" or "GBP"))
+            throw new InvalidDataException("Невалидна валута в спецификацията.");
         if(state.Draft!=null||state.Editing||state.Steps.Count!=0)throw new InvalidDataException("Невалидна сглобка.");
         var items=state.Components;
         var result=new PartBody{MeshOnly=true};
@@ -63,6 +67,9 @@ partial class Contour {
         Vector3 lo=new(float.PositiveInfinity),hi=new(float.NegativeInfinity);
         for(int i=0;i<items.Count;i++){
             var c=Follow(items,i,items[i]);
+            if(c.Specification is {} spec&&(spec.Material==null||spec.Density is <=0 or >1e8||
+                spec.Weight is <=0 or >1e8||spec.Price is <0 or >1e12m))
+                throw new InvalidDataException("Невалидни данни в спецификацията.");
             if(c.Parent<0||c.Parent>i||c.Direction is < -3 or >3||c.Fixed&&c.Parent!=0||
                 !double.IsFinite(c.Gap)||!double.IsFinite(c.Rotation.Length()))
                 throw new InvalidDataException("Невалидна връзка между детайли.");

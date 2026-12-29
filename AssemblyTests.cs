@@ -16,6 +16,7 @@ partial class Contour {
         if(visible.Faces.Any(f=>f.BendId!=2)||Math.Abs(visible.Center.Z-18)>.001||visible.Center.X!=8)
             throw new Exception("Assembly constraint persistence");
         if(!ui){
+            TestBom(false);
             TestHardware();
             TestJointGeometry();
             var sample=JsonSerializer.Deserialize<Sheet>(File.ReadAllText("Examples/Assembly.cntr1"));
@@ -26,6 +27,7 @@ partial class Contour {
             }
             return;
         }
+        TestBom(true);
         doc=new(){part=new(){Components=[]}};history.Clear();redo.Clear();Open();Fit();view.Refresh();
         CommitAssembly([plate],1,true);view.Refresh();
         if(PartHit(new(view.Width/2,view.Height/2))!=1||partTools.Visible)throw new Exception("Assembly selection");

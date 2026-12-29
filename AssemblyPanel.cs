@@ -67,6 +67,7 @@ partial class Contour {
             Button($"Крепеж за Ø{Num(2*seat.Local.Radius)} мм",()=>HardwareDialog(seat),true);
         }
         Button("Стандартни детайли…",()=>HardwareDialog(null));
+        if(Parts.Count>0)Button("Спецификация (BOM)",()=>BomDialog());
         if(Parts.Count>1)Button("Провери за сблъсъци",CheckAssembly,global:true);
         if(Parts.Count==0){
             PartNote("Изберете един или няколко 3D детайла или листа от ламарина. Първият детайл се фиксира в началото на координатната система.",148);
@@ -133,7 +134,7 @@ partial class Contour {
             Button(c.Hidden?"Покажи":"Скрий",()=>Change(c with{Hidden=!c.Hidden}));
             Button("Дублирай",()=>{
                 double w=Dimensions(ComponentMesh(c.Source),Orientation(r)).X;
-                var copy=new Component(c.Name+" · копие",c.Source,new(body.Center.X+body.Extent.X*.5+10+w*.5,p.Y,p.Z),r);
+                var copy=new Component(c.Name+" · копие",c.Source,new(body.Center.X+body.Extent.X*.5+10+w*.5,p.Y,p.Z),r){Specification=c.Specification};
                 CommitAssembly([..Parts,copy],Parts.Count+1,true);
             });
             Button("Премахни",()=>{
