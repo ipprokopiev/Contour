@@ -121,6 +121,7 @@ partial class Contour {
                 return new(canvas.Width*.5f+pan.X+Vector3.Dot(p,r),canvas.Height*.5f+pan.Y+Vector3.Dot(p,d));
             }
             float t=Fraction();
+            canvas.Solid(scene.Frame,az,el,zoom,pan,list.SelectedIndex+1,camera:scene.Camera);
             if(lines.Checked)for(int i=0;i<scene.Centers.Length;i++){
                 var a=Map(scene.Centers[i]);var b=Map(scene.Centers[i]+scene.Offsets[i]*t);
                 float dx=b.X-a.X,dy=b.Y-a.Y;
@@ -130,7 +131,6 @@ partial class Contour {
                 PointF At(float s)=>new(a.X+s*dx,a.Y+s*dy);
                 canvas.PathGL(1,color,Enumerable.Range(0,steps).SelectMany(j=>new[]{At((float)j/steps),At((j+.6f)/steps)}),1.6f);
             }
-            canvas.Solid(scene.Frame,az,el,zoom,pan,list.SelectedIndex+1,camera:scene.Camera);
             if(!numbers.Checked)return;
             var order=scene.ByHeight(Map,t);
             for(int sideId=0;sideId<2;sideId++){
