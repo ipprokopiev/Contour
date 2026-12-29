@@ -6,13 +6,15 @@ using Item=System.Collections.Generic.Dictionary<string,double>;
 partial class Contour {
     static Item CircleAt(double x,double y,double d)=>new(){{"t",1},{"x",x},{"y",y},{"d",d}};
     static Item SegmentAt(double x,double y,double x2,double y2)=>new(){{"t",6},{"x",x},{"y",y},{"x2",x2},{"y2",y2}};
-    void WriteDxf(Stream output,bool blank,FlatJob job=null){
+    void WriteDxf(Stream output,bool blank,FlatJob job=null,CutSheet layout=null){
         if(!blank&&!doc.list.Any())throw new InvalidOperationException("Скицата е празна. Изберете експорт с рамка.");
         using var writer=new StreamWriter(output,Encoding.ASCII,4096,true){NewLine="\r\n"};
         void Pair(int code,object value){
             writer.WriteLine(code);writer.WriteLine(value is double d?d.ToString("0.############",CultureInfo.InvariantCulture):value);
         }
-        bool modern=doc.list.Any(o=>TypeOf(o)==9&&CurveOf(o) is CurveType.Spline or CurveType.Ellipse);
+        bool modern=(layout==null?doc.list.AsEnumerable():layout.Items.SelectMany(i=>i.Item.Source.list)).Any(o=>TypeOf(o)==9&&CurveOf(o) is CurveType.Spline or CurveType.Ellipse);
+        Placement placement=null;
+        double height=layout?.Size.H??doc.h;
         int handle=256;
         void Entity(string kind,string layer){
             Pair(0,kind);
@@ -20,17 +22,21 @@ partial class Contour {
             Pair(8,layer);
             if(modern)Pair(100,kind switch{"ARC" or "CIRCLE"=>"AcDbCircle","SPLINE"=>"AcDbSpline","ELLIPSE"=>"AcDbEllipse",_=>"AcDbLine"});
         }
-        void Start(double x,double y){Pair(10,x);Pair(20,doc.h-y);}
+        void Start(double x,double y,int code=10){
+            var p=placement?.Map(new(x,y))??new PointD(x,y);
+            Pair(code,p.x);Pair(code+10,height-p.y);
+        }
         void Line(PointD a,PointD b,string layer="CUT"){
             if(Math.Abs(a.x-b.x)+Math.Abs(a.y-b.y)<1e-9)return;
-            Entity("LINE",layer);Start(a.x,a.y);Pair(11,b.x);Pair(21,doc.h-b.y);
+            Entity("LINE",layer);Start(a.x,a.y);Start(b.x,b.y,11);
         }
         void Edge(Segment edge){
             if(edge.Exact is {} o){
                 if(CurveOf(o)==CurveType.Ellipse){
                     var e=EllipseOf(o);
                     Entity("ELLIPSE","CUT");Start(e.Center.x,e.Center.y);Pair(30,0);
-                    Pair(11,e.A*Math.Cos(e.Rotation));Pair(21,-e.A*Math.Sin(e.Rotation));Pair(31,0);
+                    double angle=e.Rotation+(placement?.Turn==true?Math.PI/2:0);
+                    Pair(11,e.A*Math.Cos(angle));Pair(21,-e.A*Math.Sin(angle));Pair(31,0);
                     Pair(40,e.B/e.A);
                     double start=ClosedCurve(o)?0:((-(e.Start+e.Sweep)%Math.Tau)+Math.Tau)%Math.Tau;
                     Pair(41,start);Pair(42,start+e.Sweep);
@@ -52,7 +58,7 @@ partial class Contour {
             if(Math.Abs(det)<1e-14){Line(a,b);return;}
             double cx=a.x+((x*x+y*y)*v-(u*u+v*v)*y)/det;
             double cy=a.y+((u*u+v*v)*x-(x*x+y*y)*u)/det;
-            double Angle(PointD p)=>(360+Math.Atan2(cy-p.y,p.x-cx)*180/Math.PI)%360;
+            double Angle(PointD p)=>((placement?.Turn==true?270:360)+Math.Atan2(cy-p.y,p.x-cx)*180/Math.PI)%360;
             Entity("ARC","CUT");Start(cx,cy);Pair(40,Math.Sqrt(Math.Pow(cx-a.x,2)+Math.Pow(cy-a.y,2)));
             if(modern)Pair(100,"AcDbArc");
             Pair(50,Angle(det<0?a:b));Pair(51,Angle(det<0?b:a));
@@ -67,6 +73,7 @@ partial class Contour {
             Pair(2,layer);Pair(70,0);Pair(62,color);Pair(6,"CONTINUOUS");
         }
         Pair(0,"ENDTAB");Pair(0,"ENDSEC");Pair(0,"SECTION");Pair(2,"ENTITIES");
+        void DrawBlank(){
         var frame=new PartStep(SketchPlane.Principal(0,doc.w,doc.h),doc.w,doc.h,[],1,false,doc.Fields());
         var camera=(ox,oy,scale);
         try{
@@ -105,6 +112,14 @@ partial class Contour {
                 }else foreach(var edge in Profiles(frame with{Items=[o]}).Single())Edge(edge);
             }
         }finally{(ox,oy,scale)=camera;}
+        }
+        var original=doc;
+        try{
+            if(layout==null)DrawBlank();
+            else foreach(var placed in layout.Items){
+                placement=placed;doc=placed.Item.Source;job=placed.Item.Job;DrawBlank();
+            }
+        }finally{doc=original;}
         Pair(0,"ENDSEC");Pair(0,"EOF");
     }
     static Sheet ReadDxf(Stream input,out string notice){

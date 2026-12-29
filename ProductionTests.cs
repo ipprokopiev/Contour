@@ -3,6 +3,7 @@ using System.Text.Json;
 using PdfSharp.Pdf.IO;
 partial class Contour {
     void TestProduction(){
+        TestNest(false);
         doc=new(){w=200,h=120,metal=new(){Thickness=2},list=[CircleAt(50,30,10)]};
         var a=Make(2,new(0,30));var b=Make(2,new(0,90));b["direction"]=-1;
         var off=Make(2,new(0,50));off["a"]=0;
@@ -36,6 +37,7 @@ partial class Contour {
         if(pdf.PageCount!=3||Math.Abs(pdf.Pages[0].Width.Millimeter-297)>.01)throw new Exception("Operator pages");
     }
     void TestProductionUI(){
+        TestNest(true);
         LoadWallTestBox();history.Clear();Open();Fit();view.Refresh();
         ProductionView(dialog=>{
             var grid=dialog.Controls.OfType<DataGridView>().Single();

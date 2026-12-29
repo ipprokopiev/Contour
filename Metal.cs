@@ -56,6 +56,7 @@ partial class Contour{
             return;
         }
         if(sel<0||FullFold(o))right.Controls.Add(ActionButton("Производствена разгъвка","",220,()=>ProductionView(),false,false));
+        if(sel<0)right.Controls.Add(ActionButton("Разкрой на листове","",220,()=>NestDialog(),false,false));
         PressPanel();
         if(sel<0||FullFold(o)){
             var seams=ActionButton("Ъгли и фуги","\uE8B0",220,()=>SeamDialog());

@@ -63,6 +63,7 @@ partial class Contour {
             if(Parts.Count>1)available["Провери за сблъсъци"]=CheckAssembly;
         }
         if(doc.metal!=null)available["Производствена разгъвка"]=()=>ProductionView();
+        if(doc.metal!=null||Parts!=null)available["Разкрой на листове"]=()=>NestDialog();
         if(draftButton.Visible&&draftButton.Enabled)available["Чертеж"]=draftButton.PerformClick;
         if(pdfButton.Visible&&pdfButton.Enabled)available["Габаритен PDF"]=pdfButton.PerformClick;
         if(exchangeButton.Enabled)available["Обмен"]=exchangeButton.PerformClick;

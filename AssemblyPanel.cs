@@ -68,6 +68,7 @@ partial class Contour {
         }
         Button("Стандартни детайли…",()=>HardwareDialog(null));
         if(Parts.Count>0)Button("Спецификация (BOM)",()=>BomDialog());
+        if(Parts.Any(c=>c.Source.metal!=null))Button("Разкрой на листове",()=>NestDialog());
         if(Parts.Count>1)Button("Разглобен изглед",()=>ExplosionDialog());
         if(Parts.Count>1)Button("Провери за сблъсъци",CheckAssembly,global:true);
         if(Parts.Count==0){
