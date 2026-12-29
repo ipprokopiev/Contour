@@ -94,7 +94,7 @@ partial class Contour {
     void ShowCommands(){
         if(!CanUseCommands())return;
         var commands=AvailableCommands();
-        using var dialog=new Form{Text="Бързи команди",ClientSize=new(374,354),StartPosition=FormStartPosition.CenterParent,
+        using var dialog=new Form{Text="Бързи команди",ClientSize=new(374,399),StartPosition=FormStartPosition.CenterParent,
             ShowInTaskbar=false,FormBorderStyle=FormBorderStyle.FixedDialog,MaximizeBox=false,MinimizeBox=false,BackColor=Color.White,KeyPreview=true};
         var search=new TextBox{Font=Ui(16),Bounds=new(15,15,344,30),PlaceholderText="Търсене по име или клавиш"};
         var results=new ListBox{Font=Ui(15),ForeColor=navy,BorderStyle=BorderStyle.None,Bounds=new(18,58,338,250)};
@@ -115,6 +115,19 @@ partial class Contour {
             e.SuppressKeyPress=true;
         };
         var hint=Caption("↑ ↓  Избор      Enter  Изпълни      Esc  Затвори",342);
+        SoftButton pin=null;
+        pin=Btn("",()=>{
+            if(results.SelectedItem is QuickCommand c)ToggleFavorite(c.Title);
+            PinText();
+        },344,true);
+        void PinText(){
+            pin.Enabled=results.SelectedItem is QuickCommand;
+            pin.Text=results.SelectedItem is QuickCommand c&&Favorites.Contains(FavoriteName(c.Title))
+                ?"Премахни от любими":"Добави в любими";
+        }
+        pin.Location=new(15,349);dialog.Controls.Add(pin);
+        results.SelectedIndexChanged+=(_,_)=>PinText();
+        search.TextChanged+=(_,_)=>PinText();
         hint.Location=new(15,312);dialog.Controls.AddRange([search,results,hint]);Filter();
         if(dialog.ShowDialog(this)==DialogResult.OK&&results.SelectedItem is QuickCommand command){
             view.Focus();command.Run();

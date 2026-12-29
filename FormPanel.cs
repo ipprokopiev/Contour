@@ -42,6 +42,11 @@ partial class Contour {
     SoftButton formsTool;
     readonly System.Windows.Forms.Timer featureTimer=new(){Interval=220};
     void FeatureMenu(){
+        var menu=FeatureOptions();
+        menu.Closed+=(_,_)=>BeginInvoke(menu.Dispose);
+        menu.Show(formsTool,0,formsTool.Height);
+    }
+    ContextMenuStrip FeatureOptions(){
         var menu=new ContextMenuStrip{Font=Ui(15)};
         if(!SelectingRegions)ConstructionMenu(menu);
         if(!SelectingRegions&&body.Bodies.Count>0){
@@ -69,8 +74,7 @@ partial class Contour {
             var item=menu.Items.Add(title,null,(_,_)=>StartForm(kind));
             item.Enabled=kind=="Revolve"?SelectingRegions&&SelectedKeys.Length>0:!SelectingRegions&&body.Bodies.Count>0;
         }
-        menu.Closed+=(_,_)=>BeginInvoke(menu.Dispose);
-        menu.Show(formsTool,0,formsTool.Height);
+        return menu;
     }
     void StartForm(string kind,int index=-1){
         if(kind=="Datum"){StartDatum(Part.Steps[index].Form.Datum.Kind,index);return;}

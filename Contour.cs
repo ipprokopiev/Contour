@@ -49,6 +49,7 @@ partial class Contour:Form {
     if(!testing&&instance==null)return;
     using var app=new Contour();
     if(testing){
+        app.favoriteSettings=new(Path.Combine(Path.GetTempPath(),Guid.NewGuid()+".json"));
         app.view.SynchronousTestFrames=true;
         app.StartPosition=FormStartPosition.Manual;
         app.Location=new(SystemInformation.VirtualScreen.Left-app.Width-64,0);
@@ -413,6 +414,7 @@ partial class Contour:Form {
         ElementList();
     }
     right.ResumeLayout();
+    RefreshFavorites();
  }
  void ObjectPanel(){
     var o=Selected??doc.Fields();

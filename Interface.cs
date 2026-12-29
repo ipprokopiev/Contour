@@ -129,8 +129,9 @@ partial class Contour {
         modelFilter=ActionButton("Всичко ▾","\uE71C",171,FilterMenu);
         modelFilter.Dock=DockStyle.Left;modelFilter.Visible=false;
         InitFreedom();
-        foot.Controls.AddRange([status,modelFilter,freedomButton,position,inspectButton,commands,ZoomButton(-1),zoomValue,ZoomButton(1)]);
-        editor.Controls.AddRange([view,timeline,left,right,partTools,foot,bar]);Controls.AddRange([editor,home]);LayoutBar();
+        InitFavorites();
+        foot.Controls.AddRange([status,modelFilter,freedomButton,position,inspectButton,commands,starButton,ZoomButton(-1),zoomValue,ZoomButton(1)]);
+        editor.Controls.AddRange([view,timeline,left,right,partTools,favoriteBar,foot,bar]);Controls.AddRange([editor,home]);LayoutBar();
         BuildTimeline();
         BuildPartTools();
         left.BackColor=secondary;
@@ -170,6 +171,7 @@ partial class Contour {
         inspectButton.Enabled=commands.Enabled&&!SelectingRegions&&!choosingPlane&&!reviewing&&(!inModel||Part==null||body?.Faces.Count>0);
         inspectButton.Chosen=inspection!=null;inspectButton.Invalidate();
         commands.Enabled&=inspection==null;
+        starButton.Enabled=favoriteBar.Enabled=commands.Enabled;
         if(doc.metal==null&&Part==null)inModel=false;
         freedomButton.Visible=!inModel;
         RefreshFilter();

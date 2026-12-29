@@ -1,5 +1,6 @@
 partial class Contour {
     void TestShortcuts(){
+        TestFavoriteBar();
         Message message=default;
         void Press(Keys key){
             if(!ProcessCmdKey(ref message,key))throw new Exception("Shortcut missing "+key);
