@@ -8,6 +8,7 @@ partial class Contour {
             if(dialog.ShowDialog(this)==DialogResult.OK)OpenSketch(dialog.FileName);
         });
         menu.Items.Add(new ToolStripSeparator());
+        if(CanCam)menu.Items.Add("CAM · Подготовка за CNC…",null,(_,_)=>CamDialog());
         if(CanFem)menu.Items.Add("Якостен анализ (FEM)…",null,(_,_)=>FemDialog());
         if(CanStudio)menu.Items.Add("Визуализация и външен вид…",null,(_,_)=>StudioDialog());
         if(doc.metal!=null||Parts!=null)menu.Items.Add("Разкрой на листове…",null,(_,_)=>NestDialog());
