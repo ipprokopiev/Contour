@@ -1,7 +1,7 @@
 using System.Diagnostics;
 
 partial class Contour {
-    bool CanExportDrawing=>extension==null&&pull==null&&!reviewing&&!SelectingRegions&&body?.MeshOnly!=true&&
+    bool CanExportDrawing=>extension==null&&pull==null&&!reviewing&&!SelectingRegions&&(Parts!=null||body?.MeshOnly!=true)&&
         (doc.metal!=null||Part!=null&&Part.Draft==null&&body?.Faces.Count>0);
     void ExportDrawing(){
         if(!CanExportDrawing||dragging||radiusDrag!=null||selectionDrag!=null)return;
@@ -9,7 +9,7 @@ partial class Contour {
         try{
             UseWaitCursor=true;
             DrawingPdf drawing;
-            try{drawing=new DrawingPdf(doc.metal!=null?BuildMetal():BuildPart(Part.Steps,Part.Parameters,measure:true));}
+            try{drawing=ModelDrawing();}
             finally{UseWaitCursor=false;}
             DrawingDialog(drawing);
         }catch(Exception e){

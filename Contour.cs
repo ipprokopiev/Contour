@@ -4,6 +4,8 @@ using Item=System.Collections.Generic.Dictionary<string,double>;
 
 class Sheet : System.Text.Json.Serialization.IJsonOnDeserialized {
  [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+ public DrawingBook Drawing{get;set;}
+ [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
  public PartState part{get;set;}
  [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
  public MetalSettings metal{get;set;}

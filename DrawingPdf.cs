@@ -5,12 +5,14 @@ using System.Globalization;
 record DrawingInfo(string Title,string Number,string Owner="",string Author="",string Approved="",
     string Material="",string Revision="01",string Format="A3",bool Hidden=true,double? Thickness=null);
 
-sealed class DrawingPdf {
+sealed partial class DrawingPdf {
+    readonly RenderMesh source;
     readonly DrawingProjection front,left,top,iso;
     readonly P3 size;
     public DrawingPdf(RenderMesh model){
         if(model==null||model.Faces.Count==0)throw new InvalidOperationException("Първо създайте 3D модел.");
-        size=model is PartBody part?part.DrawingSize:new(model.Extent.X,model.Extent.Y,model.Extent.Z);
+        source=model;
+        size=model is PartBody part&&part.DrawingSize.X>0?part.DrawingSize:new(model.Extent.X,model.Extent.Y,model.Extent.Z);
         if(!(size.X>0&&size.Y>0&&size.Z>0))throw new InvalidOperationException("Невалидни габарити на детайла.");
         front=DrawingProjection.Front(model);left=DrawingProjection.Left(model);
         top=DrawingProjection.Top(model);iso=DrawingProjection.Iso(model);
@@ -21,7 +23,7 @@ sealed class DrawingPdf {
         double ten=Math.Pow(10,Math.Floor(Math.Log10(limit)));
         return limit>=5*ten?5*ten:limit>=2*ten?2*ten:ten;
     }
-    public static string Ratio(double scale)=>scale>=1?$"{Math.Round(scale)}:1":$"1:{Math.Round(1/scale)}";
+    public static string Ratio(double scale)=>scale>=1?$"{scale:0.######}:1":$"1:{1/scale:0.######}";
     public Layout Arrange(string format){
         var (w,h,cols,rows)=format switch{
             "A4"=>(210,297,4,6),"A3"=>(420,297,8,6),"A2"=>(594,420,12,8),
@@ -72,7 +74,7 @@ sealed class DrawingPdf {
         pdf.Save(stream,false);
         return stream.ToArray();
     }
-    sealed class SheetGraphics(XGraphics g){
+    sealed partial class SheetGraphics(XGraphics g){
         static readonly XPen Thin=new(XColors.Black,.25),Outline=new(XColors.Black,.5){LineCap=XLineCap.Round};
         static readonly XPen Dash=new(XColors.Black,.25){DashPattern=[12,3]};
         static readonly XPen Border=new(XColors.Black,.7),Grid=new(XColors.Black,.35);
@@ -121,7 +123,7 @@ sealed class DrawingPdf {
                 g.DrawRectangle(XBrushes.Black,x==0?0:w-5,y,5,10);
             }
         }
-        public void TitleBlock(Layout p,DrawingInfo info){
+        public void TitleBlock(Layout p,DrawingInfo info,string page=null){
             var state=g.Save();g.TranslateTransform(p.W-190,p.H-50);
             g.DrawRectangle(Outline,0,0,180,40);
             for(int i=1;i<4;i++)g.DrawLine(Thin,0,i*10,180,i*10);
@@ -138,13 +140,13 @@ sealed class DrawingPdf {
             Field(110,10,40,"Одобрил",info.Approved);
             Field(150,10,30,"Дата",DateTime.Today.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture));
             Field(0,20,70,"Материал",info.Material);
-            Field(70,20,40,"Вид документ","Габаритен чертеж");
+            Field(70,20,40,"Вид документ",page==null?"Габаритен чертеж":"Технически чертеж");
             Field(110,20,40,"Размери",info.Thickness is {} t?"mm    t = "+Number(t)+" mm":"mm");
             Field(150,20,30,"Формат",info.Format);
             Field(0,30,70,"Метод на проектиране","Първи ъгъл");
             Field(70,30,40,"Мащаб",Ratio(p.Scale),true);
             Field(110,30,40,"Статус","За преглед");
-            Field(150,30,30,"Лист","1 / 1");
+            Field(150,30,30,"Лист",page??"1 / 1");
             // First angle: the small end is viewed from the left and drawn on the right.
             g.DrawPolygon(Grid,[new XPoint(43,33.25),new(50,31.5),new(50,38.5),new(43,36.75)]);
             g.DrawEllipse(Grid,54,31.5,7,7);g.DrawEllipse(Grid,55.75,33.25,3.5,3.5);
