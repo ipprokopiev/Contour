@@ -4,7 +4,7 @@ partial class Contour {
     // Strings are immutable snapshots. Only the UI thread reads the live document.
     sealed record RecoveryCopy(string Name,DateTime Utc,string Json,string[] Undo,string[] Redo,
         int Selection,double Zoom,double PanX,double PanY,bool Model,double ModelZoom,
-        double Yaw,double Elevation,float ModelX,float ModelY);
+        double Yaw,double Elevation,float ModelX,float ModelY,string RevisionPath=null);
 
     sealed class RecoveryFile : IDisposable {
         readonly FileStream lease;
@@ -63,7 +63,7 @@ partial class Contour {
         return source.Take(20).TakeWhile(json=>(room-=json.Length)>=0).ToArray();
     }
     RecoveryCopy Snapshot(string json)=>new(documentName,DateTime.UtcNow,json,RecoveryHistory(history),RecoveryHistory(redo),
-        sel,zoom,panX,panY,inModel,modelZoom,yaw,elevation,modelPan.X,modelPan.Y);
+        sel,zoom,panX,panY,inModel,modelZoom,yaw,elevation,modelPan.X,modelPan.Y,revisionPath);
     bool Dirty(string json)=>started&&(savedSketch!=null||history.Count>0)&&savedSketch!=json;
     void FinishCopy(){
         var task=pendingCopy;pendingCopy=null;
@@ -99,6 +99,7 @@ partial class Contour {
         if(restored.list.Any(o=>!Valid(o)))throw new InvalidDataException("Невалиден елемент в аварийното копие.");
         doc=restored;
         documentName=copy.Name;
+        revisionPath=copy.RevisionPath;
         // A recovered document always needs a deliberate Save As.
         savedSketch="";
         history=new(copy.Undo.Reverse());redo.Clear();

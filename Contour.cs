@@ -197,7 +197,7 @@ partial class Contour:Form {
  void Open(){started=true;inModel=false;RestorePart();home.Hide();editor.Show();Choose(0);if(!restoreBusy)ReleaseRecovery();}
  void New(){
     var v=Ask("Размер на листа",["Ширина (мм)","Височина (мм)"],[500,300],a=>a.All(x=>x>0));
-    if(v==null||!CanReplaceSketch())return;documentName="Нова скица";doc=new(){w=v[0],h=v[1]};savedSketch=null;history.Clear();redo.Clear();Open();Fit();
+    if(v==null||!CanReplaceSketch())return;documentName="Нова скица";doc=new(){w=v[0],h=v[1]};revisionPath=null;savedSketch=null;history.Clear();redo.Clear();Open();Fit();
  }
  static string Num(double v)=>v.ToString("0.##",CultureInfo.InvariantCulture).Replace('.',',');
  static bool Parse(string s,out double v)=>double.TryParse(s.Replace(',','.'),NumberStyles.Float,CultureInfo.InvariantCulture,out v)&&double.IsFinite(v)&&Math.Abs(v)<=1e8;
@@ -218,6 +218,7 @@ partial class Contour:Form {
     view.Focus();
     using var d=new SaveFileDialog{Filter=ProjectFilter,DefaultExt=ProjectExtension[1..],AddExtension=true,
         FileName=ProjectPath(documentName),OverwritePrompt=true};
+    if(revisionPath!=null)d.InitialDirectory=Path.GetDirectoryName(revisionPath);
     if(d.ShowDialog(this)!=DialogResult.OK)return;
     try{
         string path=ProjectPath(d.FileName);
@@ -225,12 +226,14 @@ partial class Contour:Form {
            MessageBox.Show(this,$"Файлът „{Path.GetFileName(path)}“ вече съществува. Да го заменя?","Contour",
                MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
         string json=JsonSerializer.Serialize(doc);
-        File.WriteAllText(path,json);
+        var warning=SaveRevision(path,json);
+        revisionPath=Path.GetFullPath(path);
         savedSketch=json;
         ReleaseRecovery();
         documentName=Path.GetFileNameWithoutExtension(path);
         RememberFile(path);
         RefreshHeader();status.Text="    Запазено в "+path;
+        if(warning!=null)MessageBox.Show(this,warning,"История на ревизиите",MessageBoxButtons.OK,MessageBoxIcon.Warning);
     }catch(Exception e){MessageBox.Show(this,e.Message,"Contour");}
  }
  void LoadFile(){
@@ -243,15 +246,11 @@ partial class Contour:Form {
     return MessageBox.Show(this,"Текущата скица има незапазени промени. Да продължа ли без запис?","Contour",
         MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)==DialogResult.Yes;
  }
- void OpenSketch(string path){
-    var ext=Path.GetExtension(path).ToLowerInvariant();
-    if(ext is ".step" or ".stp" or ".stl" or ".dxf"){ImportFile(path,ext);return;}
-    Sheet next;
-    try{
-        using var data=JsonDocument.Parse(File.ReadAllText(path));
+ Sheet ReadProject(string json){
+        using var data=JsonDocument.Parse(json);
         var root=data.RootElement;
         if(!root.TryGetProperty("w",out _)||!root.TryGetProperty("h",out _)||!root.TryGetProperty("list",out _))throw new JsonException();
-        next=root.Deserialize<Sheet>();
+        var next=root.Deserialize<Sheet>();
         if(next.w<=0||next.h<=0||next.list.Any(o=>!Valid(o)))throw new JsonException();
         next.Fields();
         SolveLinks(next.list,next.Links,[]);
@@ -263,6 +262,14 @@ partial class Contour:Form {
             else part.Steps=BuildPart(part.Steps,part.Parameters).Resolved;
             part.NextId=Math.Max(part.NextId,part.Steps.Select(s=>s.Id).DefaultIfEmpty().Max()+1);
         }
+        return next;
+ }
+ void OpenSketch(string path){
+    var ext=Path.GetExtension(path).ToLowerInvariant();
+    if(ext is ".step" or ".stp" or ".stl" or ".dxf"){ImportFile(path,ext);return;}
+    Sheet next;
+    try{
+        next=ReadProject(File.ReadAllText(path));
     }catch(InvalidOperationException ex){
         MessageBox.Show(this,ex.Message,"Contour",MessageBoxButtons.OK,MessageBoxIcon.Warning);return;
     }catch(Exception ex) when(ex is IOException or UnauthorizedAccessException){
@@ -273,6 +280,7 @@ partial class Contour:Form {
     }
     if(!CanReplaceSketch())return;
     savedSketch=JsonSerializer.Serialize(next);
+    revisionPath=Path.GetFullPath(path);
     documentName=Path.GetFileNameWithoutExtension(path);
     doc=next;history.Clear();redo.Clear();Open();Fit();RememberFile(path);
  }
@@ -346,6 +354,7 @@ partial class Contour:Form {
         }
         if(k is >=Keys.A and <=Keys.Z&&TryShortcut(k,(m.LParam.ToInt64()&(1L<<30))!=0))return true;
         if(k==(Keys.Control|Keys.S)){Save();return true;}
+        if(k==(Keys.Control|Keys.Shift|Keys.H)&&exchangeButton.Enabled){RevisionDialog();return true;}
         if(k==(Keys.Control|Keys.P)&&CanExportDrawing){ExportDrawing();return true;}
         if(k==(Keys.Control|Keys.Y)){Redo();return true;}
         if(CornerMode&&k==Keys.Enter){ApplyCorners();return true;}
@@ -756,6 +765,7 @@ partial class Contour:Form {
  }
  void Test(){
     TestRecovery(true);
+    TestRevisions(true);
     if(updateButton.Right>home.Width-176||updateLabel.Right>updateButton.Left)
         throw new Exception("Update actions overlap");
     Open();view.Refresh();

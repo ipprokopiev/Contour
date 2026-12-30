@@ -8,6 +8,7 @@ partial class Contour {
             if(dialog.ShowDialog(this)==DialogResult.OK)OpenSketch(dialog.FileName);
         });
         menu.Items.Add(new ToolStripSeparator());
+        menu.Items.Add("История на ревизиите…    Ctrl+Shift+H",null,(_,_)=>RevisionDialog());
         if(CanCam)menu.Items.Add("CAM · Подготовка за CNC…",null,(_,_)=>CamDialog());
         if(CanFem)menu.Items.Add("Якостен анализ (FEM)…",null,(_,_)=>FemDialog());
         if(CanStudio)menu.Items.Add("Визуализация и външен вид…",null,(_,_)=>StudioDialog());
@@ -74,7 +75,7 @@ partial class Contour {
             }
             if(notice!=""&&MessageBox.Show(this,notice+"\nДа отворя ли скицата?","Импорт на DXF",
                 MessageBoxButtons.YesNo,MessageBoxIcon.Information)!=DialogResult.Yes)return;
-            doc=next;history.Clear();redo.Clear();savedSketch="";
+            doc=next;history.Clear();redo.Clear();revisionPath=null;savedSketch="";
             documentName=Path.GetFileNameWithoutExtension(path);
             Open();Fit();RememberFile(path);
             status.Text="    Импортирано от "+extension.ToUpperInvariant()+"   ·   Ctrl+S за запис в .cntr1";

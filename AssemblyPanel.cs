@@ -11,7 +11,7 @@ partial class Contour {
     void NewAssembly(){
         if(!CanReplaceSketch())return;
         doc=new(){part=new(){Components=[]}};documentName="Нова сглобка";
-        savedSketch=null;history.Clear();redo.Clear();Open();Fit();
+        revisionPath=null;savedSketch=null;history.Clear();redo.Clear();Open();Fit();
     }
     void SelectComponent(int id,Mount selectedHole=null){
         mount=selectedHole;

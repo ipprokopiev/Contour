@@ -30,7 +30,7 @@ partial class Contour {
     }
 
     record Session(Sheet Document,int Selection,double Zoom,double PanX,double PanY,bool InEditor,string[] UndoStack,
-        string DocumentName=null,string SavedSketch=null,bool InModel=false);
+        string DocumentName=null,string SavedSketch=null,bool InModel=false,string RevisionPath=null);
     static string SessionPath(int pid)=>Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Contour",$"update-{pid}.json");
 
@@ -40,7 +40,7 @@ partial class Contour {
             if(!update.WaitOne(0)||!started)return;
             try{
                 if(right.ContainsFocus)view.Focus(); // Commit the active dimension field.
-                var session=new Session(doc,sel,zoom,panX,panY,editor.Visible,history.ToArray(),documentName,savedSketch,inModel);
+                var session=new Session(doc,sel,zoom,panX,panY,editor.Visible,history.ToArray(),documentName,savedSketch,inModel,revisionPath);
                 var path=SessionPath(Environment.ProcessId);
                 Directory.CreateDirectory(Path.GetDirectoryName(path));
                 File.WriteAllText(path+".tmp",JsonSerializer.Serialize(session));
@@ -60,6 +60,7 @@ partial class Contour {
         try{
             var session=JsonSerializer.Deserialize<Session>(File.ReadAllText(path));
             doc=session.Document;
+            revisionPath=session.RevisionPath;
             documentName=session.DocumentName??documentName;savedSketch=session.SavedSketch;
             history=new Stack<string>(session.UndoStack.Reverse());
             zoom=session.Zoom;panX=session.PanX;panY=session.PanY;

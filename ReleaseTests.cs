@@ -5,6 +5,7 @@ partial class Contour {
     static void ReleaseTests(){
         using var app=new Contour();
         TestRecovery(false);
+        app.TestRevisions(false);
         TestFavoriteSettings();
         app.TestAdvanced();
         app.TestLoft();

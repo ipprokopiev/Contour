@@ -36,7 +36,7 @@ partial class Contour {
     void NewPart(){
         if(!CanReplaceSketch())return;
         doc=new(){part=new(),w=200,h=140};documentName="Нов 3D детайл";
-        savedSketch=null;history.Clear();redo.Clear();Open();Fit();
+        revisionPath=null;savedSketch=null;history.Clear();redo.Clear();Open();Fit();
     }
     void ConvertToPart(){
         if(doc.list.Any(o=>TypeOf(o)==2)){
