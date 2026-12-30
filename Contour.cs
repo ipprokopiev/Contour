@@ -194,7 +194,7 @@ partial class Contour:Form {
     ShowHome();
  }
  static void Clear(Control c){while(c.Controls.Count>0)c.Controls[0].Dispose();}
- void Open(){started=true;inModel=false;RestorePart();home.Hide();editor.Show();Choose(0);}
+ void Open(){started=true;inModel=false;RestorePart();home.Hide();editor.Show();Choose(0);if(!restoreBusy)ReleaseRecovery();}
  void New(){
     var v=Ask("Размер на листа",["Ширина (мм)","Височина (мм)"],[500,300],a=>a.All(x=>x>0));
     if(v==null||!CanReplaceSketch())return;documentName="Нова скица";doc=new(){w=v[0],h=v[1]};savedSketch=null;history.Clear();redo.Clear();Open();Fit();
@@ -227,6 +227,7 @@ partial class Contour:Form {
         string json=JsonSerializer.Serialize(doc);
         File.WriteAllText(path,json);
         savedSketch=json;
+        ReleaseRecovery();
         documentName=Path.GetFileNameWithoutExtension(path);
         RememberFile(path);
         RefreshHeader();status.Text="    Запазено в "+path;
@@ -238,7 +239,7 @@ partial class Contour:Form {
     if(d.ShowDialog(this)==DialogResult.OK)OpenSketch(d.FileName);
  }
  bool CanReplaceSketch(){
-    if(!started||history.Count==0&&savedSketch==null||savedSketch==JsonSerializer.Serialize(doc))return true;
+    if(!started||!Dirty(JsonSerializer.Serialize(doc)))return true;
     return MessageBox.Show(this,"Текущата скица има незапазени промени. Да продължа ли без запис?","Contour",
         MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)==DialogResult.Yes;
  }
@@ -754,6 +755,7 @@ partial class Contour:Form {
     view.Invalidate();
  }
  void Test(){
+    TestRecovery(true);
     if(updateButton.Right>home.Width-176||updateLabel.Right>updateButton.Left)
         throw new Exception("Update actions overlap");
     Open();view.Refresh();

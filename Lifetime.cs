@@ -45,6 +45,7 @@ partial class Contour {
                 Directory.CreateDirectory(Path.GetDirectoryName(path));
                 File.WriteAllText(path+".tmp",JsonSerializer.Serialize(session));
                 File.Move(path+".tmp",path,true);
+                upgrading=true;
                 update.Reset(); // Acknowledge a complete session file to the launcher.
             }catch(Exception ex){
                 e.Cancel=true;

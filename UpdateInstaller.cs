@@ -58,8 +58,11 @@ partial class Contour {
         }finally{RemoveStage(next);}
     }
     async Task AfterLaunch(string[] args){
-        if(args.Length>=2&&int.TryParse(args[1],out int pid)&&args[0] is "--resume-update" or "--restore-update" or "--updated"){
-            ResumeUpgrade(pid);
+        int pid=0;
+        bool update=args.Length>=2&&int.TryParse(args[1],out pid)&&args[0] is "--resume-update" or "--restore-update" or "--updated";
+        if(update)ResumeUpgrade(pid);
+        BeginRecovery();
+        if(update){
             if(args[0]=="--restore-update"){updateMessage="Възстановена е предишната версия";RefreshUpdate();return;}
             if(args is ["--updated",_,var token]&&Guid.TryParseExact(token,"N",out var id)){
                 updateMessage="Обновяването е успешно";RefreshUpdate();

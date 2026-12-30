@@ -4,6 +4,7 @@ partial class Contour {
     // These checks do not require a desktop, a GPU or a GitHub connection.
     static void ReleaseTests(){
         using var app=new Contour();
+        TestRecovery(false);
         TestFavoriteSettings();
         app.TestAdvanced();
         app.TestLoft();
